@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { BEHAVIOR_FILE, type ResolvedSettings } from "../config.js";
 import { toPosix, writeIfChanged } from "../discover.js";
 import type { FlowMeta } from "../meta.js";
-import { behaviorChanges, extractSpec, parseSpec, renderSpec, upsertSpec } from "../spec.js";
+import { behaviorChanges, extractSpec, parseSpec, renderSpec, sameSpec, upsertSpec } from "../spec.js";
 import { type Changes, changesSince, fingerprint, showAt } from "./git.js";
 import { matchesAny } from "./glob.js";
 import { loadFlows, type Project, UserError } from "./project.js";
@@ -91,7 +91,7 @@ export function check(
 
   const spec = renderSpec(flows);
   const product = existsSync(settings.product) ? readFileSync(settings.product, "utf8") : undefined;
-  if (product === undefined || extractSpec(product) !== spec) {
+  if (product === undefined || !sameSpec(extractSpec(product), spec)) {
     if (ci) {
       result.problems.push(
         `The Behavior section of ${productName} is out of date. Run \`npx proofwright check\` locally and commit ${productName}.`,

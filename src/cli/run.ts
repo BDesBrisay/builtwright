@@ -63,6 +63,12 @@ function resolveFlow(id: string, settings: ResolvedSettings | undefined): string
 
 export async function run(project: Project, options: RunOptions): Promise<number> {
   const before = readSettings(project);
+  const external = options.baseUrl || process.env[BASE_URL_ENV];
+  if (before && !before.startsApp && !external && !(await isUp(before.baseURL))) {
+    throw new UserError(
+      `Nothing answers at ${before.baseURL}, and the config doesn't start the app. Start it first; PRODUCT.md says how.`,
+    );
+  }
   if (before?.startsApp && !options.baseUrl && !process.env.CI && (await isUp(before.baseURL))) {
     console.log(`Using the app already running at ${before.baseURL}. Make sure it's this project.`);
   }

@@ -27,18 +27,20 @@ function treeLines(flows: readonly FlowMeta[]): string[] {
 export function renderSpec(flows: readonly FlowMeta[]): string {
   const lines = [
     SPEC_START,
+    "",
     "## Behavior",
     "",
     "_Generated from the flows by `proofwright check`. Edit the flows, not this section._",
     "",
   ];
   if (!flows.length) {
-    lines.push("No flows yet.", SPEC_END);
+    lines.push("No flows yet.", "", SPEC_END);
     return lines.join("\n");
   }
   if (flows.length > 1) lines.push("```", ...treeLines(flows), "```");
   for (const flow of flows) {
-    lines.push("", `### \`${flow.id}\`: ${flow.title}`, "");
+    if (lines.at(-1) !== "") lines.push("");
+    lines.push(`### \`${flow.id}\`: ${flow.title}`, "");
     if (flow.description) lines.push(flow.description, "");
     const facts = [
       flow.parent ? `Starts from \`${flow.parent}\`.` : undefined,
@@ -54,8 +56,19 @@ export function renderSpec(flows: readonly FlowMeta[]): string {
     if (flow.checks.length) lines.push(...flow.checks.map((check) => `- ${check}`));
     else lines.push("- _No checks yet: this flow only proves its steps don't throw._");
   }
-  lines.push(SPEC_END);
+  lines.push("", SPEC_END);
   return lines.join("\n");
+}
+
+/** Equal up to blank lines and trailing spaces, so a markdown formatter's touch-ups don't count as a change. */
+export function sameSpec(a: string | undefined, b: string | undefined): boolean {
+  const normal = (text: string) =>
+    text
+      .split("\n")
+      .map((line) => line.trimEnd())
+      .filter(Boolean)
+      .join("\n");
+  return a !== undefined && b !== undefined && normal(a) === normal(b);
 }
 
 /** The generated section of a product file, or undefined when it has none. */

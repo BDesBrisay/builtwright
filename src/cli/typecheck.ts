@@ -13,12 +13,19 @@ const ERROR_RE = /^(.+?)\((\d+),\d+\): error TS\d+: (.*)$/;
  */
 export function flowTypeErrors(root: string, work: string, flowsDir: string): string[] | undefined {
   let tsc: string;
+  const require = createRequire(join(root, "package.json"));
   try {
-    const manifest = createRequire(join(root, "package.json")).resolve("typescript/package.json");
+    const manifest = require.resolve("typescript/package.json");
     tsc = join(dirname(manifest), JSON.parse(readFileSync(manifest, "utf8")).bin.tsc);
   } catch {
     return undefined;
   }
+  /** TypeScript 6+ no longer loads `@types/*` on its own, and flows commonly read `process.env`. */
+  let types: string[] = [];
+  try {
+    require.resolve("@types/node/package.json");
+    types = ["node"];
+  } catch {}
   const flows = toPosix(relative(work, flowsDir));
   const tsconfig = join(work, "tsconfig.flows.json");
   const config = {
@@ -33,6 +40,7 @@ export function flowTypeErrors(root: string, work: string, flowsDir: string): st
       allowImportingTsExtensions: true,
       resolveJsonModule: true,
       esModuleInterop: true,
+      types,
     },
     include: [`${flows}/**/*.ts`, `${flows}/**/*.mts`, `${flows}/**/*.cts`],
   };

@@ -7,6 +7,7 @@ import {
   renderSpec,
   SPEC_END,
   SPEC_START,
+  sameSpec,
   upsertSpec,
 } from "../spec.js";
 
@@ -119,6 +120,16 @@ describe("renderSpec and parseSpec", () => {
   it("keeps $ patterns in flow text literal", () => {
     const tricky = renderSpec([meta("a", { checks: ["costs $& and $1"] })]);
     expect(upsertSpec(upsertSpec("# A", tricky), tricky)).toContain("costs $& and $1");
+  });
+});
+
+describe("sameSpec", () => {
+  it("ignores the blank lines and trailing spaces a markdown formatter adds or removes", () => {
+    const spec = renderSpec([meta("home", { checks: ["it loads"] })]);
+    expect(sameSpec(spec, spec.replace(/\n\n/g, "\n").replace("it loads", "it loads  "))).toBe(true);
+    expect(sameSpec(spec, spec.replace(/\n/g, "\n\n\n"))).toBe(true);
+    expect(sameSpec(spec, spec.replace("it loads", "it opens"))).toBe(false);
+    expect(sameSpec(undefined, spec)).toBe(false);
   });
 });
 

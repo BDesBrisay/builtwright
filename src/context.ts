@@ -4,7 +4,7 @@ export const CHECK_PREFIX = "check: ";
 export const SHOT_TYPE = "image/png";
 const FAILED_SHOT_PREFIX = "failed: ";
 export const NOTE = "note";
-/** An element screenshot waits for the element, and a failed check's target may never appear. */
+/** An element screenshot waits for the element, which a failed check may never show, and a page one for fonts. */
 const SHOT_TIMEOUT_MS = 5_000;
 
 export type FlowContext = {
@@ -33,9 +33,16 @@ export function createContext(page: Page): FlowContext {
     const info = test.info();
     const path = info.outputPath(`${String(++count).padStart(2, "0")}-${slug(caption)}.png`);
     if (target) await target.screenshot({ path, timeout: SHOT_TIMEOUT_MS });
-    else await page.screenshot({ path });
+    else await page.screenshot({ path, timeout: SHOT_TIMEOUT_MS });
     await info.attach(caption, { path, contentType: SHOT_TYPE });
   };
+  /** Evidence for a check, never its verdict: falls back to the page, then to no screenshot. */
+  const evidence = (caption: string, target: Locator | false | undefined) =>
+    target === false
+      ? undefined
+      : shot(caption, target)
+          .catch(() => (target ? shot(caption) : undefined))
+          .catch(() => undefined);
   return {
     shot,
     check: (name, run, options) =>
@@ -43,15 +50,10 @@ export function createContext(page: Page): FlowContext {
         try {
           await run();
         } catch (error) {
-          if (options?.shot !== false) {
-            const caption = `${FAILED_SHOT_PREFIX}${name}`;
-            await shot(caption, options?.shot || undefined)
-              .catch(() => shot(caption))
-              .catch(() => undefined);
-          }
+          await evidence(`${FAILED_SHOT_PREFIX}${name}`, options?.shot);
           throw error;
         }
-        if (options?.shot !== false) await shot(name, options?.shot || undefined);
+        await evidence(name, options?.shot);
       }),
     note: (text) => {
       test.info().annotations.push({ type: NOTE, description: text });
