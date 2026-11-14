@@ -1,0 +1,129 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_EXCLUDE } from "../../config.js";
+import { detect } from "../detect.js";
+import { globToRegExp, matchesAny } from "../glob.js";
+import { upsertBlock, withHook } from "../init.js";
+
+describe("glob", () => {
+  it("matches like a gitignore-style glob", () => {
+    expect(matchesAny("src/App.tsx", ["src/**"])).toBe(true);
+    expect(matchesAny("README.md", ["**/*.md"])).toBe(true);
+    expect(matchesAny("docs/a/b.md", ["**/*.md"])).toBe(true);
+    expect(matchesAny("src/a.ts", ["*.ts"])).toBe(false);
+    expect(matchesAny("index.html", ["index.html"])).toBe(true);
+    expect(matchesAny("app/page.tsx", ["{app,src}/**"])).toBe(true);
+    expect(globToRegExp("a?c").test("abc")).toBe(true);
+  });
+
+  it("excludes docs, tests and tooling by default, but not app code", () => {
+    const excluded = (file: string) => matchesAny(file, DEFAULT_EXCLUDE);
+    for (const file of [
+      "README.md",
+      "src/a.test.ts",
+      "src/__tests__/x.ts",
+      "pnpm-lock.yaml",
+      ".github/workflows/ci.yml",
+      ".env",
+      "proofwright.config.ts",
+    ]) {
+      expect(excluded(file), file).toBe(true);
+    }
+    for (const file of ["src/App.tsx", "app/page.tsx", "server/api.ts", "index.html"]) {
+      expect(excluded(file), file).toBe(false);
+    }
+  });
+});
+
+describe("upsertBlock", () => {
+  const block = "<!-- proofwright:start -->\nnew\n<!-- proofwright:end -->\n";
+  it("appends to a file, creates one, and replaces in place", () => {
+    expect(upsertBlock("", block)).toBe(block);
+    expect(upsertBlock("# Rules\n", block)).toBe(`# Rules\n\n${block}`);
+    const old = "# Rules\n\n<!-- proofwright:start -->\nold\n<!-- proofwright:end -->\n\n## More\n";
+    expect(upsertBlock(old, block)).toBe(
+      "# Rules\n\n<!-- proofwright:start -->\nnew\n<!-- proofwright:end -->\n\n## More\n",
+    );
+  });
+});
+
+describe("withHook", () => {
+  it("adds a Cursor stop hook once, keeping other hooks", () => {
+    const current = {
+      version: 1,
+      hooks: { stop: [{ command: "./mine.sh" }], afterFileEdit: [{ command: "fmt" }] },
+    };
+    const once = withHook(current, "cursor", "npx proofwright check --hook cursor");
+    const twice = withHook(once, "cursor", "npx proofwright check --hook cursor");
+    expect(twice).toEqual({
+      version: 1,
+      hooks: {
+        stop: [
+          { command: "./mine.sh" },
+          { command: "npx proofwright check --hook cursor", timeout: 300, loop_limit: 3 },
+        ],
+        afterFileEdit: [{ command: "fmt" }],
+      },
+    });
+    expect(current.hooks.stop).toHaveLength(1);
+  });
+
+  it("adds a Claude Code Stop hook once", () => {
+    const once = withHook({ permissions: { allow: [] } }, "claude", "npx proofwright check --hook claude");
+    const twice = withHook(once, "claude", "npx proofwright check --hook claude");
+    expect(twice).toEqual({
+      permissions: { allow: [] },
+      hooks: {
+        Stop: [
+          {
+            hooks: [{ type: "command", command: "npx proofwright check --hook claude", timeout: 300 }],
+          },
+        ],
+      },
+    });
+  });
+});
+
+describe("detect", () => {
+  const app = (pkg: object, files: string[] = []) => {
+    const dir = mkdtempSync(join(tmpdir(), "proofwright-detect-"));
+    writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
+    for (const file of files) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      writeFileSync(join(dir, file), "");
+    }
+    return dir;
+  };
+
+  it("finds the framework, package manager, command, port and source folders", () => {
+    const next = detect(
+      app({ name: "shop", dependencies: { next: "15" }, scripts: { dev: "next dev" } }, [
+        "app/page.tsx",
+        "pnpm-lock.yaml",
+      ]),
+    );
+    expect(next).toMatchObject({
+      name: "shop",
+      framework: "Next.js",
+      packageManager: "pnpm",
+      command: "pnpm dev",
+      url: "http://localhost:3000",
+      include: ["app/**"],
+    });
+    const vite = detect(
+      app({ devDependencies: { vite: "7" }, scripts: { dev: "vite --port 4000" } }, [
+        "src/main.ts",
+        "index.html",
+      ]),
+    );
+    expect(vite).toMatchObject({
+      framework: "Vite",
+      command: "npm run dev",
+      url: "http://localhost:4000",
+      include: ["src/**", "index.html"],
+    });
+    expect(detect(app({ scripts: { start: "node server.js" } })).include).toEqual(["**"]);
+  });
+});

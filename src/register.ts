@@ -1,0 +1,84 @@
+import { type PlaywrightTestArgs, type TestDetails, test } from "@playwright/test";
+import { createContext } from "./context.js";
+import { writeIfChanged } from "./discover.js";
+import {
+  buildTree,
+  chainOf,
+  type Flow,
+  type FlowState,
+  isFlow,
+  subjectsOf,
+  tagsOf,
+  testTitle,
+  timeoutOf,
+  writesOf,
+} from "./flow.js";
+import { metaOf } from "./meta.js";
+
+export const ANNOTATION = { SUBJECT: "subject", EXPECT_FAIL: "expect-fail", FILE: "file" } as const;
+/** Set by `proofwright check`: where to write the flow metadata while Playwright lists tests. */
+export const DUMP_ENV = "PROOFWRIGHT_DUMP";
+export const READ_ONLY_ENV = "PROOFWRIGHT_READ_ONLY";
+
+/** CommonJS projects hand an ES module's default export over as `module.default.default`. */
+function flowOf(file: string, module: Record<string, unknown>): Flow {
+  const candidates = [module.default, (module.default as any)?.default, module];
+  const flow = candidates.find(isFlow);
+  if (!flow) throw new Error(`${file} must \`export default defineFlow({ ... })\``);
+  return flow;
+}
+
+export type FlowTest = {
+  title: string;
+  details: TestDetails;
+  body: (args: PlaywrightTestArgs) => Promise<void>;
+};
+
+/**
+ * One test per flow and subject; the generated entry file declares them. Each test walks the
+ * chain from the root: every ancestor's `run` is a step that hands its return value to the next,
+ * then the flow's own `run`. An expected failure must come from the flow's own step.
+ */
+export function flowTests(
+  entries: readonly { id: string; file: string; module: Record<string, unknown> }[],
+): FlowTest[] {
+  const nodes = buildTree(entries.map(({ id, file, module }) => ({ id, file, flow: flowOf(file, module) })));
+  const dump = process.env[DUMP_ENV];
+  if (dump) writeIfChanged(dump, `${JSON.stringify(metaOf(nodes), null, 2)}\n`);
+
+  return nodes.flatMap((node) =>
+    subjectsOf(node).map((subject): FlowTest => {
+      const annotation: { type: string; description: string }[] = [
+        { type: ANNOTATION.FILE, description: node.file },
+      ];
+      if (subject.name) {
+        const description = subject.note ? `${subject.name}: ${subject.note}` : subject.name;
+        annotation.push({ type: ANNOTATION.SUBJECT, description });
+      }
+      if (subject.expectFail) {
+        annotation.push({ type: ANNOTATION.EXPECT_FAIL, description: subject.expectFail });
+      }
+      return {
+        title: testTitle(node, subject),
+        details: { tag: tagsOf(node, subject), annotation },
+        body: async ({ page }) => {
+          const readOnly =
+            process.env[READ_ONLY_ENV] === "1" || test.info().project.metadata?.readOnly === true;
+          test.skip(writesOf(node) && readOnly, "Changes data; skipped in a read-only run");
+          const timeout = timeoutOf(node);
+          if (timeout) test.setTimeout(timeout);
+          const context = createContext(page);
+          let state: FlowState = {};
+          for (const current of chainOf(node)) {
+            if (current === node) test.fail(!!subject.expectFail, subject.expectFail);
+            const parent = state;
+            const returned = await test.step(current.flow.title, () =>
+              current.flow.run({ ...context, page, parent, subject }),
+            );
+            state = returned ?? parent;
+          }
+        },
+      };
+    }),
+  );
+}

@@ -1,0 +1,46 @@
+name: proofwright
+
+on:
+  pull_request:
+  push:
+    branches: [{{branch}}]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: {{dir}}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+{{setupSteps}}
+      - run: {{install}}
+      - run: npx playwright install --with-deps chromium
+
+      - name: Check flows, coverage and spec
+        run: npx proofwright check
+
+      - name: Run every flow
+        if: success() || failure()
+        run: npx proofwright run
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proofwright-report
+          path: {{dir}}/.proofwright/report
+          if-no-files-found: ignore
+
+      - name: Comment the evidence on the PR
+        if: always() && github.event_name == 'pull_request' && hashFiles('{{dir}}/.proofwright/report/report.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: proofwright
+          path: {{dir}}/.proofwright/report/report.md

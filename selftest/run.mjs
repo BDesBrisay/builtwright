@@ -1,0 +1,158 @@
+// End-to-end self-test: copies the fixture app into a temp git repo and drives the built CLI
+// through the whole loop: run, read-only, subtrees, spec, coverage guard, hooks, broken flows.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repo = dirname(dirname(fileURLToPath(import.meta.url)));
+const cli = join(repo, "dist", "cli", "index.js");
+const dir = mkdtempSync(join(tmpdir(), "proofwright-selftest-"));
+const keep = process.argv.includes("--keep");
+
+function sh(command, args, input) {
+  const result = spawnSync(command, args, {
+    cwd: dir,
+    encoding: "utf8",
+    input,
+    env: { ...process.env, CI: "" },
+  });
+  return { status: result.status, out: `${result.stdout}${result.stderr}` };
+}
+const pw = (...args) => sh(process.execPath, [cli, ...args]);
+const hook = (name, input) => sh(process.execPath, [cli, "check", "--hook", name], JSON.stringify(input));
+const git = (...args) => {
+  const result = sh("git", args);
+  assert.equal(result.status, 0, result.out);
+};
+const report = () => JSON.parse(readFileSync(join(dir, ".proofwright/report/report.json"), "utf8"));
+const outcomes = () => Object.fromEntries(report().flows.map((flow) => [flow.title, flow.outcome]));
+const step = (name) => console.log(`• ${name}`);
+
+try {
+  cpSync(join(repo, "selftest/fixture"), dir, { recursive: true });
+  mkdirSync(join(dir, "node_modules/@playwright"), { recursive: true });
+  for (const pkg of ["@playwright/test", "playwright", "playwright-core"]) {
+    symlinkSync(join(repo, "node_modules", pkg), join(dir, "node_modules", pkg));
+  }
+  symlinkSync(repo, join(dir, "node_modules/proofwright"));
+  writeFileSync(join(dir, "package.json"), '{ "name": "fixture", "private": true, "type": "module" }\n');
+  writeFileSync(join(dir, ".gitignore"), "node_modules\n.proofwright/\n");
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "root");
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fixture");
+
+  step("run: every flow, with an expected failure");
+  let result = pw("run");
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(outcomes(), {
+    "todos [legacy]": "expected",
+    "todos [work]": "expected",
+    "todos/add [legacy]": "expected",
+    "todos/add [work]": "expected",
+    "todos/add/clear [work]": "expected",
+    "todos/add/complete [work]": "expected",
+  });
+  const md = readFileSync(join(dir, ".proofwright/report/report.md"), "utf8");
+  assert.match(md, /5 passed · 1 failed as expected/);
+  assert.match(md, /failed as expected: the legacy list never counts/);
+  assert.match(md, /Completing "Write the release notes"/, "notes and parent state reach the report");
+  assert.match(md, /!\[the counter shows 0 items left\]\(shots\/\d+-the-counter-shows-0-items-left\.png\)/);
+
+  step("run --read-only skips writes");
+  result = pw("run", "--read-only");
+  assert.equal(result.status, 0, result.out);
+  assert.equal(outcomes()["todos/add/clear [work]"], "skipped");
+
+  step("run <subtree> --subject");
+  result = pw("run", "flows/todos/add.flow.ts", "--subject", "work");
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(Object.keys(outcomes()), [
+    "todos/add [work]",
+    "todos/add/clear [work]",
+    "todos/add/complete [work]",
+  ]);
+
+  step("check writes the spec, then --ci passes");
+  result = pw("check");
+  assert.equal(result.status, 0, result.out);
+  const product = readFileSync(join(dir, "PRODUCT.md"), "utf8");
+  assert.match(product, /### `todos\/add`: Add a todo/);
+  assert.match(product, /`legacy` \(expected to fail: the legacy list never counts\)/);
+  assert.equal(pw("check", "--ci").status, 0);
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "spec");
+
+  step("check --ci fails on a stale spec");
+  git("checkout", "-q", "-b", "feature");
+  const addFlow = join(dir, "flows/todos/add.flow.ts");
+  writeFileSync(
+    addFlow,
+    readFileSync(addFlow, "utf8").replace("the counter shows 1 item left", "the counter counts it"),
+  );
+  result = pw("check", "--ci");
+  assert.equal(result.status, 1);
+  assert.match(result.out, /Behavior section of PRODUCT.md is out of date/);
+  result = pw("check");
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.out, /Changed:\*\* `todos\/add`/);
+  assert.match(result.out, /− the counter shows 1 item left/);
+  assert.match(result.out, /\+ the counter counts it/);
+  git("checkout", "-q", "--", ".");
+
+  step("an app change without a flow change fails check and both hooks");
+  const app = join(dir, "app.mjs");
+  writeFileSync(
+    app,
+    readFileSync(app, "utf8").replace("<h1>Todos</h1>", "<h1>Todos</h1><p>Stay on top of it.</p>"),
+  );
+  result = pw("check");
+  assert.equal(result.status, 1);
+  assert.match(result.out, /App code changed \(app\.mjs\) but no flow/);
+  result = hook("cursor", { status: "completed" });
+  assert.equal(result.status, 0);
+  const followup = JSON.parse(result.out).followup_message;
+  assert.match(followup, /App code changed/);
+  assert.match(followup, /haven't passed a flow run/);
+  result = hook("claude", { stop_hook_active: false });
+  assert.equal(result.status, 2);
+  assert.match(result.out, /App code changed/);
+  assert.equal(hook("claude", { stop_hook_active: true }).status, 0, "never loops");
+
+  step("a No-Flow commit trailer satisfies the coverage check");
+  git("add", "-A");
+  git(
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "-m",
+    "Add a tagline\n\nNo-Flow: copy only",
+  );
+  result = pw("check");
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.out, /No flow changed: copy only/);
+
+  step("the hook passes once a run covers the change");
+  result = hook("cursor", {});
+  assert.match(JSON.parse(result.out).followup_message ?? "", /haven't passed a flow run/);
+  assert.equal(pw("run", "todos").status, 0);
+  assert.equal(hook("cursor", {}).out.trim(), "{}");
+
+  step("a broken flow file is a check problem");
+  writeFileSync(join(dir, "flows/todos/broken.flow.ts"), "export const nope = 1;\n");
+  result = pw("check");
+  assert.equal(result.status, 1);
+  assert.match(result.out, /flows\/todos\/broken\.flow\.ts must `export default defineFlow/);
+  rmSync(join(dir, "flows/todos/broken.flow.ts"));
+
+  console.log("\nselftest passed");
+} finally {
+  if (keep) console.log(`kept ${dir}`);
+  else rmSync(dir, { recursive: true, force: true });
+}

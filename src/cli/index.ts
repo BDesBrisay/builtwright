@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { REPORT_DIR } from "../config.js";
+import { renderMarkdown } from "../report/markdown.js";
+import { behaviorNear, REPORT_JSON } from "../report/reporter.js";
+import type { FlowReport } from "../report/types.js";
+import { check } from "./check.js";
+import { runHook } from "./hooks.js";
+import { type Hook, init } from "./init.js";
+import { findProject, UserError } from "./project.js";
+import { run } from "./run.js";
+
+const USAGE = `proofwright: end-to-end flows and a living product spec, for every change.
+
+Usage: npx proofwright <command>
+
+  init                     Set up flows, PRODUCT.md, agent instructions, hooks and CI
+      [--no-install] [--no-ci] [--hooks cursor,claude|none] [--force]
+  run [flow...]            Run flows and everything under them (all by default)
+      [--subject name] [--grep re] [--headed] [--ui] [--read-only]
+      [--base-url url] [-- playwright args]
+  check                    Verify flows load, PRODUCT.md's spec is current, and app
+      [--base ref] [--ci]  changes come with flow changes. Updates the spec locally.
+      [--hook cursor|claude]
+  report [--image-base url]  Print the last run's evidence as markdown, for a PR
+
+Options:
+  -c, --config <file>      The config file (default: proofwright.config.ts)
+  -h, --help
+`;
+
+function main(argv: string[]): number {
+  const dashDash = argv.indexOf("--");
+  const { values, positionals } = parseArgs({
+    args: dashDash < 0 ? argv : argv.slice(0, dashDash),
+    allowPositionals: true,
+    options: {
+      config: { type: "string", short: "c" },
+      help: { type: "boolean", short: "h", default: false },
+      "no-install": { type: "boolean", default: false },
+      "no-ci": { type: "boolean", default: false },
+      hooks: { type: "string" },
+      force: { type: "boolean", default: false },
+      subject: { type: "string" },
+      grep: { type: "string" },
+      headed: { type: "boolean", default: false },
+      ui: { type: "boolean", default: false },
+      "read-only": { type: "boolean", default: false },
+      "base-url": { type: "string" },
+      base: { type: "string" },
+      ci: { type: "boolean", default: false },
+      hook: { type: "string" },
+      "image-base": { type: "string" },
+    },
+  });
+  const [command, ...targets] = positionals;
+  if (values.help || !command) {
+    console.log(USAGE);
+    return command || values.help ? 0 : 1;
+  }
+
+  if (command === "init") {
+    const hooks =
+      values.hooks === undefined ? undefined : values.hooks === "none" ? [] : values.hooks.split(",");
+    if (hooks?.some((hook) => hook !== "cursor" && hook !== "claude")) {
+      throw new UserError("--hooks takes cursor, claude, both (cursor,claude) or none");
+    }
+    init(process.cwd(), {
+      install: !values["no-install"],
+      ci: !values["no-ci"],
+      hooks: hooks as Hook[] | undefined,
+      force: values.force,
+    });
+    return 0;
+  }
+
+  const project = findProject(process.cwd(), values.config);
+
+  if (command === "run") {
+    return run(project, {
+      flows: targets,
+      subject: values.subject,
+      grep: values.grep,
+      headed: values.headed,
+      ui: values.ui,
+      readOnly: values["read-only"],
+      baseUrl: values["base-url"],
+      rest: dashDash < 0 ? [] : argv.slice(dashDash + 1),
+    });
+  }
+
+  if (command === "check") {
+    if (values.hook) {
+      if (values.hook !== "cursor" && values.hook !== "claude")
+        throw new UserError("--hook takes cursor or claude");
+      return runHook(values.hook, () => check(project, { base: values.base, ci: false, requireRun: true }));
+    }
+    const result = check(project, {
+      base: values.base,
+      ci: values.ci || !!process.env.CI,
+      requireRun: false,
+    });
+    for (const note of result.notes) console.log(`• ${note}`);
+    for (const warning of result.warnings) console.log(`! ${warning}`);
+    if (result.behavior.length) console.log(`\nBehavior changes:\n${result.behavior.join("\n")}`);
+    if (result.problems.length) {
+      console.error(`\n${result.problems.map((problem) => `✗ ${problem}`).join("\n\n")}`);
+      return 1;
+    }
+    console.log(`\n✓ proofwright check passed. Verify with \`${result.runCommand}\`.`);
+    return 0;
+  }
+
+  if (command === "report") {
+    const dir = join(project.work, REPORT_DIR);
+    const file = join(dir, REPORT_JSON);
+    if (!existsSync(file)) throw new UserError("No report yet. Run `npx proofwright run` first.");
+    const report = JSON.parse(readFileSync(file, "utf8")) as FlowReport;
+    process.stdout.write(
+      renderMarkdown(report, { imageBase: values["image-base"], behavior: behaviorNear(dir) }),
+    );
+    return 0;
+  }
+
+  throw new UserError(`Unknown command "${command}".\n\n${USAGE}`);
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (error) {
+  if (
+    error instanceof UserError ||
+    (error instanceof Error && error.name === "TypeError" && "code" in error)
+  ) {
+    console.error(error.message);
+    process.exitCode = 1;
+  } else throw error;
+}

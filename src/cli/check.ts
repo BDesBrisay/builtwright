@@ -1,0 +1,149 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { BEHAVIOR_FILE, type ResolvedSettings } from "../config.js";
+import { toPosix, writeIfChanged } from "../discover.js";
+import { behaviorChanges, extractSpec, parseSpec, renderSpec, upsertSpec } from "../spec.js";
+import { type Changes, changesSince, fingerprint, showAt } from "./git.js";
+import { matchesAny } from "./glob.js";
+import { loadFlows, type Project, UserError } from "./project.js";
+
+export const LAST_RUN_FILE = "last-run.json";
+export const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
+const NO_FLOW_RE = /^no-flow:\s*(.+)$/im;
+const TODO_MARK = "<!-- TODO";
+
+export type LastRun = { fingerprint: string; passed: boolean; flows: string[] };
+
+/** The app files and flow files this change touches, as `check` and `run` both see them. */
+export function scopeOf(settings: ResolvedSettings, changes: Changes | undefined) {
+  const flowsDir = toPosix(relative(settings.root, settings.flowsDir));
+  const product = toPosix(relative(settings.root, settings.product));
+  const files = changes?.files ?? [];
+  const flowFiles = files.filter((file) => file.startsWith(`${flowsDir}/`));
+  const appFiles = files.filter(
+    (file) =>
+      !file.startsWith(`${flowsDir}/`) &&
+      !file.startsWith("../") &&
+      file !== product &&
+      matchesAny(file, settings.coverage.include) &&
+      !matchesAny(file, settings.coverage.exclude),
+  );
+  return {
+    flowsDir,
+    product,
+    flowFiles,
+    appFiles,
+    fingerprint: fingerprint(settings.root, [...appFiles, ...flowFiles]),
+  };
+}
+
+export type CheckResult = {
+  /** Each one fails the check. */
+  problems: string[];
+  warnings: string[];
+  notes: string[];
+  /** How intended behavior changed since the base. */
+  behavior: string[];
+  /** A `proofwright run` that would verify this change. */
+  runCommand: string;
+};
+
+const list = (files: readonly string[], max = 4) =>
+  files.length <= max ? files.join(", ") : `${files.slice(0, max).join(", ")} and ${files.length - max} more`;
+
+export function check(
+  project: Project,
+  { base, ci, requireRun }: { base?: string; ci: boolean; requireRun: boolean },
+): CheckResult {
+  const result: CheckResult = {
+    problems: [],
+    warnings: [],
+    notes: [],
+    behavior: [],
+    runCommand: "npx proofwright run",
+  };
+  let loaded: ReturnType<typeof loadFlows>;
+  try {
+    loaded = loadFlows(project);
+  } catch (error) {
+    if (!(error instanceof UserError)) throw error;
+    result.problems.push(error.message);
+    return result;
+  }
+  const { settings, flows } = loaded;
+  const changes = changesSince(project.root, base);
+  const scope = scopeOf(settings, changes);
+  const productName = scope.product;
+
+  const spec = renderSpec(flows);
+  const product = existsSync(settings.product) ? readFileSync(settings.product, "utf8") : undefined;
+  if (product === undefined || extractSpec(product) !== spec) {
+    if (ci) {
+      result.problems.push(
+        `The Behavior section of ${productName} is out of date. Run \`npx proofwright check\` locally and commit ${productName}.`,
+      );
+    } else {
+      writeFileSync(settings.product, upsertSpec(product ?? "# Product\n", spec));
+      result.notes.push(
+        `Updated the Behavior section of ${productName} from the flows. Commit it with your change.`,
+      );
+    }
+  }
+  if (product?.includes(TODO_MARK)) {
+    result.warnings.push(
+      `${productName} still has TODO sections. Fill them in: agents rely on it to understand and run the product.`,
+    );
+  }
+  for (const flow of flows) {
+    if (!flow.checks.length) {
+      result.warnings.push(`${flow.file} has no check(...). It only proves its steps don't throw.`);
+    }
+  }
+
+  const changedFlows = flows.filter((flow) => scope.flowFiles.includes(flow.file)).map((flow) => flow.id);
+  result.runCommand = `npx proofwright run${changedFlows.length ? ` ${changedFlows.join(" ")}` : ""}`;
+
+  if (!changes) {
+    result.notes.push("Not a git checkout, so the coverage check was skipped.");
+    return result;
+  }
+  if (!changes.base) result.notes.push("No base branch found; compared with the last commit.");
+
+  if (scope.appFiles.length && !scope.flowFiles.length) {
+    const reason = changes.messages.match(NO_FLOW_RE)?.[1]?.trim() ?? process.env[NO_FLOW_ENV];
+    if (reason) result.notes.push(`No flow changed: ${reason}`);
+    else {
+      result.problems.push(
+        [
+          `App code changed (${list(scope.appFiles)}) but no flow under ${scope.flowsDir}/ did.`,
+          `Add or update the flow that proves this behavior; ${scope.flowsDir}/AGENTS.md says how.`,
+          "If no user-visible behavior changed, say why with a `No-Flow: <reason>` line in a commit message.",
+        ].join(" "),
+      );
+    }
+  }
+
+  if (changes.base) {
+    const before = parseSpec(extractSpec(showAt(project.root, changes.base.sha, productName) ?? ""));
+    result.behavior = behaviorChanges(before, parseSpec(spec));
+  }
+  const behaviorFile = join(project.work, BEHAVIOR_FILE);
+  if (result.behavior.length) {
+    writeIfChanged(behaviorFile, `### Behavior changes\n\n${result.behavior.join("\n")}\n`);
+  } else rmSync(behaviorFile, { force: true });
+
+  if (requireRun && (scope.appFiles.length || scope.flowFiles.length)) {
+    const lastFile = join(project.work, LAST_RUN_FILE);
+    const last = existsSync(lastFile) ? (JSON.parse(readFileSync(lastFile, "utf8")) as LastRun) : undefined;
+    const verified =
+      last?.passed &&
+      last.fingerprint === scope.fingerprint &&
+      changedFlows.every((id) => last.flows.includes(id));
+    if (!verified) {
+      result.problems.push(
+        `${last && !last.passed ? "The last flow run failed" : "These changes haven't passed a flow run yet"}. Run \`${result.runCommand}\` (or the subtree your change affects) and fix what fails. Don't weaken a check to make it pass.`,
+      );
+    }
+  }
+  return result;
+}
