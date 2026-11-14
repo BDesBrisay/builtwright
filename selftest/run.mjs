@@ -121,9 +121,10 @@ try {
   assert.match(result.out, /Behavior section of PRODUCT.md is out of date/);
   result = pw("check");
   assert.equal(result.status, 0, result.out);
-  assert.match(result.out, /Changed:\*\* `todos\/add`/);
-  assert.match(result.out, /− the counter shows 1 item left/);
-  assert.match(result.out, /\+ the counter counts it/);
+  assert.match(
+    result.out,
+    /Changed: `todos\/add`: Add a todo\n {4}− the counter shows 1 item left\n {4}\+ the counter counts it/,
+  );
   assert.match(result.out, /Verify with `npx proofwright run todos\/add`/);
   git("checkout", "-q", "--", ".");
 
@@ -140,7 +141,7 @@ try {
   assert.equal(result.status, 0);
   const followup = JSON.parse(result.out).followup_message;
   assert.match(followup, /App code changed/);
-  assert.match(followup, /haven't passed a flow run/);
+  assert.match(followup, /The code changed after the last flow run/);
   result = hook("claude", { stop_hook_active: false });
   assert.equal(result.status, 2);
   assert.match(result.out, /App code changed/);
@@ -164,7 +165,7 @@ try {
 
   step("the hook passes once a run covers the change");
   result = hook("cursor", {});
-  assert.match(JSON.parse(result.out).followup_message ?? "", /haven't passed a flow run/);
+  assert.match(JSON.parse(result.out).followup_message ?? "", /The code changed after the last flow run/);
   assert.equal(pw("run", "todos").status, 0);
   assert.equal(hook("cursor", {}).out.trim(), "{}");
 

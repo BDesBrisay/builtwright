@@ -9,5 +9,4 @@ export {
   type FlowState,
   type Subject,
 } from "./flow.js";
-export { flowTests } from "./register.js";
-export { defineSetup, type Setup, setupTest } from "./setup.js";
+export { defineSetup, type Setup } from "./setup.js";

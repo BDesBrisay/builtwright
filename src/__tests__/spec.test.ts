@@ -107,6 +107,15 @@ describe("renderSpec and parseSpec", () => {
     expect(extractSpec("# nothing")).toBeUndefined();
   });
 
+  it("reads descriptions with lists and paragraphs back without mistaking them for checks", () => {
+    const description = "Two ways in:\n- the header link\n- the footer link\n\nBoth land on the cart.";
+    const flows = [meta("a", { description, checks: ["the cart opens"] }), meta("a/b", { parent: "a" })];
+    const [a, b] = parseSpec(renderSpec(flows));
+    expect(a).toMatchObject({ description, checks: ["the cart opens"] });
+    expect(b).toMatchObject({ checks: [], subjects: [] });
+    expect(behaviorChanges(parseSpec(renderSpec(flows)), parseSpec(renderSpec(flows)))).toEqual([]);
+  });
+
   it("keeps $ patterns in flow text literal", () => {
     const tricky = renderSpec([meta("a", { checks: ["costs $& and $1"] })]);
     expect(upsertSpec(upsertSpec("# A", tricky), tricky)).toContain("costs $& and $1");

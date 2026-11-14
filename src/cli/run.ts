@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings, SETTINGS_FILE } from "../config.js";
 import { FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
@@ -56,10 +56,11 @@ export async function run(project: Project, options: RunOptions): Promise<number
   const env: Record<string, string> = {};
   if (options.readOnly) env[READ_ONLY_ENV] = "1";
   if (options.baseUrl) env[BASE_URL_ENV] = options.baseUrl;
+  const reportFile = join(project.work, REPORT_DIR, REPORT_JSON);
+  rmSync(reportFile, { force: true });
   const result = project.playwright([...args, ...options.rest], env);
   const status = result.status ?? 1;
 
-  const reportFile = join(project.work, REPORT_DIR, REPORT_JSON);
   const settings = readSettings(project);
   if (!existsSync(reportFile) || !settings || options.ui) return status;
   const report = JSON.parse(readFileSync(reportFile, "utf8")) as FlowReport;
@@ -74,6 +75,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
     fingerprint: scopeOf(settings, changesSince(project.root)).fingerprint,
     passed: status === 0 && report.status === "passed" && ran.length > 0,
     flows: [...new Set(ran.map((flow) => flow.flowId))],
+    failed: [...new Set(ran.filter((flow) => flow.outcome === "unexpected").map((flow) => flow.title))],
   };
   writeIfChanged(join(project.work, LAST_RUN_FILE), `${JSON.stringify(lastRun, null, 2)}\n`);
 

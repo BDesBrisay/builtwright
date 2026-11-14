@@ -38,9 +38,16 @@ jobs:
           path: {{dir}}/.proofwright/report
           if-no-files-found: ignore
 
+      - name: Summarize the evidence
+        id: summary
+        if: always() && github.event_name == 'pull_request' && hashFiles('{{dir}}/.proofwright/report/report.json') != ''
+        run: |
+          npx proofwright report --summary > .proofwright/comment.md
+          echo "Screenshots, traces and the full report: [proofwright-report](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> .proofwright/comment.md
+
       - name: Comment the evidence on the PR
-        if: always() && github.event_name == 'pull_request' && hashFiles('{{dir}}/.proofwright/report/report.md') != ''
+        if: always() && steps.summary.outcome == 'success'
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: proofwright
-          path: {{dir}}/.proofwright/report/report.md
+          path: {{dir}}/.proofwright/comment.md

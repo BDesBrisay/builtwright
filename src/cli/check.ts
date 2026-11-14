@@ -14,7 +14,7 @@ export const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
 const NO_FLOW_RE = /^no-flow:\s*(.+)$/im;
 const TODO_MARK = "<!-- TODO";
 
-export type LastRun = { fingerprint: string; passed: boolean; flows: string[] };
+export type LastRun = { fingerprint: string; passed: boolean; flows: string[]; failed: string[] };
 
 /** The app files and flow files this change touches, as `check` and `run` both see them. */
 export function scopeOf(settings: ResolvedSettings, changes: Changes | undefined) {
@@ -167,13 +167,21 @@ export function check(
   if (requireRun && (scope.appFiles.length || scope.flowFiles.length)) {
     const lastFile = join(project.work, LAST_RUN_FILE);
     const last = existsSync(lastFile) ? (JSON.parse(readFileSync(lastFile, "utf8")) as LastRun) : undefined;
-    const verified =
-      last?.passed &&
-      last.fingerprint === scope.fingerprint &&
-      changedFlows.every((id) => last.flows.includes(id));
-    if (!verified) {
+    const missing = changedFlows.filter((id) => !last?.flows.includes(id));
+    const why = !last
+      ? "These changes haven't been through a flow run yet."
+      : !last.flows.length
+        ? "The last flow run didn't run any flows."
+        : !last.passed
+          ? `The last flow run failed${last.failed?.length ? `: ${list(last.failed)}` : ""}.`
+          : last.fingerprint !== scope.fingerprint
+            ? "The code changed after the last flow run."
+            : missing.length
+              ? `The last flow run didn't include ${list(missing)}.`
+              : undefined;
+    if (why) {
       result.problems.push(
-        `${last && !last.passed ? "The last flow run failed" : "These changes haven't passed a flow run yet"}. Run \`${result.runCommand}\` (or the subtree your change affects) and fix what fails. Don't weaken a check to make it pass.`,
+        `${why} Run \`${result.runCommand}\` and fix what fails. Don't weaken a check to make it pass.`,
       );
     }
   }

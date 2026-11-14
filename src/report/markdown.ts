@@ -1,7 +1,16 @@
 import type { FlowReport, FlowResult, StepResult } from "./types.js";
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-const excerpt = (error: string) => error.split("\n").slice(0, 12).join("\n");
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+
+/** The error without Playwright's call log: enough to see what was expected and what happened. */
+export const briefError = (error: string) =>
+  error
+    .split(/\n\s*Call log:/)[0]!
+    .split("\n")
+    .slice(0, 12)
+    .join("\n")
+    .trim();
+
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function verdict(flow: FlowResult): string {
@@ -16,6 +25,16 @@ export function verdict(flow: FlowResult): string {
   if (flow.outcome === "expected") return "passed";
   return flow.failedIn ? `**failed in \`${flow.failedIn}\`**, before its own steps ran` : "**failed**";
 }
+
+const ICON = { expected: "✅", unexpected: "❌", flaky: "⚠️", skipped: "⏭️" } as const;
+
+/** The innermost step that failed: the check, or the step that threw outside any check. */
+export function deepestFailure(steps: readonly StepResult[]): StepResult | undefined {
+  const failed = steps.find((step) => !step.passed);
+  return failed ? (deepestFailure(failed.steps) ?? failed) : undefined;
+}
+
+export const where = (step: StepResult) => `${step.check ? "check" : "step"} "${step.title}"`;
 
 const checksOf = (steps: readonly StepResult[]): StepResult[] =>
   steps.flatMap((step) => [...(step.check ? [step] : []), ...checksOf(step.steps)]);
@@ -79,27 +98,33 @@ export function renderMarkdown(
   if (report.status !== "passed" && !s.failed) lines.push(`Run status: \`${report.status}\``, "");
   for (const failure of report.setupFailures) {
     lines.push(`**Setup failed: ${failure.title}.** The flows after it didn't run.`, "");
-    if (failure.error) lines.push("```", excerpt(failure.error), "```", "");
+    if (failure.error) lines.push("```", briefError(failure.error), "```", "");
   }
   if (report.flows.length) {
-    lines.push("| Flow | Subject | Result | Checks |", "| --- | --- | --- | --- |");
+    lines.push("| Flow | Result | Checks |", "| --- | --- | --- |");
     for (const flow of report.flows) {
       const checks = ownChecks(flow);
       const count = checks ? `${checks.filter((c) => c.passed).length}/${checks.length}` : "";
-      lines.push(
-        `| \`${flow.flowId}\` | ${flow.subject ? `\`${flow.subject}\`` : ""} | ${cell(verdict(flow))} | ${count} |`,
-      );
+      lines.push(`| \`${flow.title}\` | ${ICON[flow.outcome]} ${cell(verdict(flow))} | ${count} |`);
     }
   }
-  if (brief) return `${lines.join("\n")}\n`;
+  if (brief) {
+    for (const flow of report.flows.filter((f) => f.outcome === "unexpected" && !f.failedIn)) {
+      const failed = deepestFailure(flow.steps);
+      lines.push("", `**\`${flow.title}\`**${failed ? ` at ${where(failed)}` : ""}:`);
+      if (flow.error) lines.push("", "```", briefError(flow.error), "```");
+    }
+    return `${lines.join("\n")}\n`;
+  }
   for (const flow of report.flows) {
     if (flow.outcome === "skipped") continue;
-    lines.push("", "<details>", `<summary><code>${flow.title}</code>: ${verdict(flow)}</summary>`, "");
+    const open = flow.outcome === "unexpected" ? " open" : "";
+    lines.push("", `<details${open}>`, `<summary><code>${flow.title}</code>: ${verdict(flow)}</summary>`, "");
     if (flow.notes.length) lines.push(`Notes: ${flow.notes.join("; ")}`, "");
     for (const step of flow.steps) lines.push(...stepLines(step, 0, imageBase));
-    if (flow.error && flow.outcome !== "expected") lines.push("", "```", excerpt(flow.error), "```");
+    if (flow.error && flow.outcome !== "expected") lines.push("", "```", briefError(flow.error), "```");
     else if (flow.error && flow.expectFail) {
-      lines.push("", "What caught it:", "", "```", excerpt(flow.error), "```");
+      lines.push("", "What caught it:", "", "```", briefError(flow.error), "```");
     }
     lines.push("", "</details>");
   }

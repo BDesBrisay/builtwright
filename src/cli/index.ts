@@ -109,7 +109,8 @@ async function main(argv: string[]): Promise<number> {
     for (const note of result.notes) console.log(`• ${note}`);
     for (const warning of result.warnings) console.log(`! ${warning}`);
     if (result.behavior.length) {
-      console.log(`\nBehavior changes since ${result.base}:\n${result.behavior.join("\n")}`);
+      const plain = result.behavior.map((line) => line.replace(/\*\*/g, "").replace(/^ {2}- /, "    "));
+      console.log(`\nBehavior changes since ${result.base}:\n${plain.join("\n")}`);
     }
     if (result.problems.length) {
       console.error(`\n${result.problems.map((problem) => `✗ ${problem}`).join("\n\n")}`);

@@ -18,7 +18,7 @@ export type ProofwrightOptions = {
   };
   /** Where the flow tree lives. Default `flows`. */
   flowsDir?: string;
-  /** A file that signs in once with `setup()`; every flow starts signed in. */
+  /** A file whose `defineSetup` signs in once; every flow then starts signed in. */
   setup?: string;
   /** The product's source of truth. Its "Behavior" section is generated from the flows. */
   product?: string;
@@ -42,7 +42,6 @@ export type ResolvedSettings = {
   root: string;
   flowsDir: string;
   product: string;
-  setup?: string;
   coverage: { include: string[]; exclude: string[] };
   baseURL: string;
   /** Whether the config starts the app itself (`app.command`, and no external URL). */
@@ -124,7 +123,6 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
     root,
     flowsDir,
     product: at(options.product ?? "PRODUCT.md"),
-    ...(setup ? { setup } : {}),
     coverage: {
       include: options.coverage?.include ?? ["**"],
       exclude: [...DEFAULT_EXCLUDE, ...(options.coverage?.exclude ?? [])],

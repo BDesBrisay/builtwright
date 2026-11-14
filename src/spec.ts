@@ -36,7 +36,7 @@ export function renderSpec(flows: readonly FlowMeta[]): string {
     lines.push("No flows yet.", SPEC_END);
     return lines.join("\n");
   }
-  lines.push("```", ...treeLines(flows), "```");
+  if (flows.length > 1) lines.push("```", ...treeLines(flows), "```");
   for (const flow of flows) {
     lines.push("", `### \`${flow.id}\`: ${flow.title}`, "");
     if (flow.description) lines.push(flow.description, "");
@@ -78,29 +78,40 @@ export type SpecFlow = Pick<FlowMeta, "id" | "title" | "description" | "checks">
 
 const HEADING_RE = /^### `([^`]+)`: (.*)$/;
 const NO_CHECKS = "- _No checks yet";
+const FACTS_RE = /^_(?:Starts from|Subjects:|Tags:|Changes data).*_$/;
 
 /** Reads a generated section back, so a branch's behavior can be compared with its base's. */
 export function parseSpec(spec: string | undefined): SpecFlow[] {
-  const flows: SpecFlow[] = [];
-  let current: SpecFlow | undefined;
+  const sections: { heading: RegExpMatchArray; body: string[] }[] = [];
   for (const line of spec?.split("\n") ?? []) {
     const heading = line.match(HEADING_RE);
-    if (heading) {
-      current = { id: heading[1]!, title: heading[2]!, checks: [], subjects: [] };
-      flows.push(current);
-      continue;
-    }
-    if (!current || !line.trim() || line === SPEC_END || line.startsWith(NO_CHECKS)) continue;
-    if (line.startsWith("- ")) current.checks.push(line.slice(2));
-    else if (line.startsWith("_") && line.endsWith("_")) {
-      const subjects = line.split("Subjects: ")[1]?.split(/ Tags: | Changes data\./)[0] ?? "";
-      current.subjects = [...subjects.matchAll(/`([a-z0-9-]+)`( \(expected to fail)?/g)].map(
-        (match) => `${match[1]}${match[2] ? "!" : ""}`,
-      );
-    } else current.description = current.description ? `${current.description}\n${line}` : line;
+    if (heading) sections.push({ heading, body: [] });
+    else if (line !== SPEC_END) sections.at(-1)?.body.push(line);
   }
-  return flows;
+  return sections.map(({ heading, body }) => {
+    const paragraphs = body
+      .join("\n")
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean);
+    const last = paragraphs.at(-1) ?? "";
+    const checks = last.split("\n").every((line) => line.startsWith("- ")) ? (paragraphs.pop() ?? "") : "";
+    const facts = FACTS_RE.test(paragraphs.at(-1) ?? "") ? (paragraphs.pop() ?? "") : "";
+    const subjects = facts.split("Subjects: ")[1]?.split(/ Tags: | Changes data\./)[0] ?? "";
+    return {
+      id: heading[1]!,
+      title: heading[2]!,
+      ...(paragraphs.length ? { description: paragraphs.join("\n\n") } : {}),
+      checks: checks.startsWith(NO_CHECKS) ? [] : checks.split("\n").map((line) => line.slice(2)),
+      subjects: [...subjects.matchAll(/`([a-z0-9-]+)`( \(expected to fail)?/g)].map(
+        (match) => `${match[1]}${match[2] ? "!" : ""}`,
+      ),
+    };
+  });
 }
+
+/** Whitespace in a description isn't behavior. */
+const sameText = (a = "", b = "") => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 /**
  * How intended behavior changed between two specs, flow by flow: the flows added or removed,
@@ -119,7 +130,7 @@ export function behaviorChanges(before: readonly SpecFlow[], after: readonly Spe
     }
     const changes: string[] = [];
     if (previous.title !== flow.title) changes.push(`  - title: "${previous.title}" → "${flow.title}"`);
-    if ((previous.description ?? "") !== (flow.description ?? "")) changes.push("  - description changed");
+    if (!sameText(previous.description, flow.description)) changes.push("  - description changed");
     for (const check of previous.checks) if (!flow.checks.includes(check)) changes.push(`  - − ${check}`);
     for (const check of flow.checks) if (!previous.checks.includes(check)) changes.push(`  - + ${check}`);
     const subjects = (spec: SpecFlow) => spec.subjects.join(", ") || "none";

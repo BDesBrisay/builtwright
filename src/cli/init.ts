@@ -60,9 +60,9 @@ export type InitOptions = {
   force: boolean;
 };
 
-/** Whether anything answers at `url`. */
 const isIgnored = (gitRoot: string, path: string) => git(gitRoot, ["check-ignore", "-q", path]) !== undefined;
 
+/** Whether anything answers at `url`. */
 export async function isUp(url: string): Promise<boolean> {
   try {
     await fetch(url, { signal: AbortSignal.timeout(1500), redirect: "manual" });
@@ -238,8 +238,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
   console.log(`
 Done. Next:
-  1. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and write flows for this app's main journeys."
-  2. npx proofwright run      run every flow (starts the app if needed)
-  3. npx proofwright check    what CI and the agent hooks run: spec, coverage, flows load
+  1. npx proofwright run    run the starter flow in a real browser
+  2. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and write flows for this app's main journeys."
+  3. Commit. From then on, every change your agents make comes with a passing flow.
 `);
 }

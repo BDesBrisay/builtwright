@@ -54,22 +54,14 @@ export function flowTests(
 
   return nodes.flatMap((node) =>
     subjectsOf(node).map((subject): FlowTest => {
-      const annotation: { type: string; description: string }[] = [
+      const chain = chainOf(node);
+      const subjectNote = subject.note ? `${subject.name}: ${subject.note}` : subject.name;
+      const annotation = [
         { type: ANNOTATION.FILE, description: node.file },
-        {
-          type: ANNOTATION.CHAIN,
-          description: chainOf(node)
-            .map((n) => n.id)
-            .join(" "),
-        },
+        { type: ANNOTATION.CHAIN, description: chain.map((n) => n.id).join(" ") },
+        ...(subject.name ? [{ type: ANNOTATION.SUBJECT, description: subjectNote }] : []),
+        ...(subject.expectFail ? [{ type: ANNOTATION.EXPECT_FAIL, description: subject.expectFail }] : []),
       ];
-      if (subject.name) {
-        const description = subject.note ? `${subject.name}: ${subject.note}` : subject.name;
-        annotation.push({ type: ANNOTATION.SUBJECT, description });
-      }
-      if (subject.expectFail) {
-        annotation.push({ type: ANNOTATION.EXPECT_FAIL, description: subject.expectFail });
-      }
       return {
         title: testTitle(node, subject),
         details: { tag: tagsOf(node, subject), annotation },
@@ -81,7 +73,7 @@ export function flowTests(
           if (timeout) test.setTimeout(timeout);
           const context = createContext(page);
           let state: FlowState = {};
-          for (const current of chainOf(node)) {
+          for (const current of chain) {
             if (current === node) test.fail(!!subject.expectFail, subject.expectFail);
             const parent = state;
             const returned = await test.step(current.flow.title, () =>

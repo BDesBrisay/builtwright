@@ -15,7 +15,15 @@ import { BEHAVIOR_FILE } from "../config.js";
 import { CHECK_PREFIX, NOTE, SHOT_TYPE, slug } from "../context.js";
 import { TAG } from "../flow.js";
 import { ANNOTATION } from "../register.js";
-import { renderMarkdown, summaryLine, verdict } from "./markdown.js";
+import {
+  briefError,
+  deepestFailure,
+  renderMarkdown,
+  seconds,
+  summaryLine,
+  verdict,
+  where,
+} from "./markdown.js";
 import type { FlowReport, FlowResult, ShotResult, StepResult } from "./types.js";
 
 export const REPORT_JSON = "report.json";
@@ -24,15 +32,6 @@ export const SHOTS_DIR = "shots";
 
 const clean = (text: string | undefined) =>
   text === undefined ? undefined : stripVTControlCharacters(text).trim();
-
-/** The error without Playwright's call log: enough to see what was expected and what happened. */
-export const briefError = (error: string) =>
-  error
-    .split(/\n\s*Call log:/)[0]!
-    .split("\n")
-    .slice(0, 10)
-    .join("\n")
-    .trim();
 
 /** The behavior changes `proofwright check` found, in the work directory above the report. */
 export function behaviorNear(reportDir: string): string | undefined {
@@ -50,7 +49,6 @@ const flowIdOf = (tags: readonly string[]) =>
 const isFinal = (test: TestCase, result: TestResult) =>
   result.status === "skipped" || result.status === test.expectedStatus || result.retry >= test.retries;
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const shown = (path: string) => relative(process.cwd(), path) || path;
 
 /**
@@ -146,8 +144,7 @@ export default class ProofwrightReporter implements Reporter {
     console.log(`  ${mark} ${flow.title}${detail}  ${seconds(flow.durationMs)}`);
     if (flow.outcome !== "unexpected" || (flow.failedIn && this.flowsInRun.has(flow.failedIn))) return;
     const failed = deepestFailure(flow.steps);
-    if (failed)
-      console.log(`      at ${failed.check ? `check "${failed.title}"` : `step "${failed.title}"`}`);
+    if (failed) console.log(`      at ${where(failed)}`);
     if (flow.error) console.log(indent(briefError(flow.error), 6));
     const shot = failed?.shots.at(-1) ?? flow.steps.flatMap((s) => s.shots).at(-1);
     if (shot) console.log(`      screenshot: ${shown(join(this.outputDir, shot.file))}`);
@@ -204,8 +201,3 @@ const indent = (text: string, spaces: number) =>
     .split("\n")
     .map((line) => (line.trim() ? `${" ".repeat(spaces)}${line}` : ""))
     .join("\n");
-
-function deepestFailure(steps: readonly StepResult[]): StepResult | undefined {
-  const failed = steps.find((step) => !step.passed);
-  return failed ? (deepestFailure(failed.steps) ?? failed) : undefined;
-}
