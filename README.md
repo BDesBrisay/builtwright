@@ -64,6 +64,28 @@ flowchart LR
 5. When the agent tries to stop early, the stop hook sends it back with what's missing: a flow, or a passing run of its latest changes.
 6. In CI, the same check runs, every flow runs, and the evidence is posted on the PR, including how intended behavior changed.
 
+A failing run tells the agent exactly what broke:
+
+```
+proofwright: 5 tests against http://localhost:5173
+
+  ✓ home  0.4s
+  ✓ home/documentation  0.8s
+  ✗ home/count  failed  10.6s
+      at check "one click shows Count is 1"
+      Error: expect(locator).toHaveText(expected) failed
+
+      Locator:  getByRole('button', { name: /^Count is \d+$/ })
+      Expected: "Count is 1"
+      Received: "Count is 2"
+      screenshot: .proofwright/report/shots/013-failed-one-click-shows-count-is-1.png
+      trace: npx playwright show-trace .proofwright/test-results/flows-home-count-flows/trace.zip
+  ✗ home/count/reload  failed in `home/count`, before its own steps ran  10.5s
+
+3 passed · 2 failed against http://localhost:5173 in 11.8s
+Evidence: .proofwright/report/report.md
+```
+
 ## Writing a flow
 
 ```ts

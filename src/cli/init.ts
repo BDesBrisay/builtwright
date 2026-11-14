@@ -103,7 +103,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     );
   }
   const flowsDir = join(root, FLOWS_DIR);
-  if (!existsSync(flowsDir)) write(join(flowsDir, "home.flow.ts"), template("home.flow.ts", {}));
+  const fresh = !existsSync(flowsDir);
+  if (fresh) write(join(flowsDir, "home.flow.ts"), template("home.flow.ts", {}));
   write(join(flowsDir, "AGENTS.md"), template("flows-AGENTS.md", { flowsDir: FLOWS_DIR }));
 
   const productPath = join(root, "PRODUCT.md");
@@ -214,6 +215,12 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     );
   }
 
+  if (!fresh) {
+    console.log(
+      `\n${written.length ? "Updated" : "Already up to date"}. Your flows and what you wrote in PRODUCT.md are untouched.`,
+    );
+    return;
+  }
   console.log(`
 Done. Next:
   1. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and write flows for this app's main journeys."

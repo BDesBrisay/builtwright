@@ -31,7 +31,7 @@ export type ProofwrightOptions = {
   readOnly?: boolean;
   /** Playwright `use` options, merged over the defaults. */
   use?: PlaywrightTestConfig["use"];
-  /** Any other Playwright config, merged last. */
+  /** Any other Playwright config, merged last. Reporters here run alongside proofwright's. */
   playwright?: PlaywrightTestConfig;
   /** The project root. Default: the config file's directory. */
   root?: string;
@@ -135,7 +135,9 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
   writeIfChanged(join(work, SETTINGS_FILE), `${JSON.stringify(settings, null, 2)}\n`);
 
   const ci = !!process.env.CI;
-  const { use: extraUse, projects: _, ...extra } = options.playwright ?? {};
+  const { use: extraUse, projects: _, reporter: extraReporter, ...extra } = options.playwright ?? {};
+  const extraReporters =
+    typeof extraReporter === "string" ? [[extraReporter] as const] : (extraReporter ?? []);
   return {
     testDir: work,
     outputDir: join(work, "test-results"),
@@ -144,7 +146,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
     retries: ci ? 1 : 0,
     timeout: 60_000,
     expect: { timeout: 10_000 },
-    reporter: [[REPORTER, { outputDir: join(work, REPORT_DIR) }]],
+    reporter: [[REPORTER, { outputDir: join(work, REPORT_DIR) }], ...extraReporters],
     use: {
       ...devices["Desktop Chrome"],
       baseURL,

@@ -64,6 +64,8 @@ export default class ProofwrightReporter implements Reporter {
   private startedAt = new Date();
   private baseURL = "";
   private shotCount = 0;
+  /** Flows whose own test is in this run, so a descendant failing in one needn't repeat its error. */
+  private readonly flowsInRun = new Set<string>();
 
   constructor(options: { outputDir: string }) {
     this.outputDir = options.outputDir;
@@ -78,6 +80,10 @@ export default class ProofwrightReporter implements Reporter {
     this.baseURL = String(config.projects.at(-1)?.use?.baseURL ?? "");
     rmSync(this.outputDir, { recursive: true, force: true });
     mkdirSync(join(this.outputDir, SHOTS_DIR), { recursive: true });
+    for (const test of suite.allTests()) {
+      const id = flowIdOf(test.tags);
+      if (id) this.flowsInRun.add(id);
+    }
     const count = suite.allTests().length;
     console.log(`\nproofwright: ${count} test${count === 1 ? "" : "s"} against ${this.baseURL}\n`);
   }
@@ -138,7 +144,7 @@ export default class ProofwrightReporter implements Reporter {
     const plain = verdict(flow).replace(/\*\*/g, "");
     const detail = plain === "passed" ? "" : `  ${plain}`;
     console.log(`  ${mark} ${flow.title}${detail}  ${seconds(flow.durationMs)}`);
-    if (flow.outcome !== "unexpected") return;
+    if (flow.outcome !== "unexpected" || (flow.failedIn && this.flowsInRun.has(flow.failedIn))) return;
     const failed = deepestFailure(flow.steps);
     if (failed)
       console.log(`      at ${failed.check ? `check "${failed.title}"` : `step "${failed.title}"`}`);

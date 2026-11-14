@@ -82,6 +82,7 @@ try {
   );
   assert.match(result.out, /trace: npx playwright show-trace /);
   assert.doesNotMatch(result.out, /Call log/);
+  assert.equal(result.out.match(/ at check /g)?.length, 1, "descendants don't repeat the ancestor's error");
 
   step("run --read-only skips writes");
   result = pw("run", "--read-only");
