@@ -39,8 +39,10 @@ export default defineFlow({
 - `page`: the Playwright page, where the parent left it. A root flow starts with `page.goto("/")`, relative to the app's URL.
 - `check(name, fn, { shot })`: one claim about the product. `fn` holds the assertions. The name goes into the spec, so state the behavior ("the order total includes tax"), not the mechanics ("assert div visible"). It takes a screenshot of the page, or of the `shot` locator, on pass and on fail.
 - `shot(caption, locator?)` takes a screenshot for the report. `note(text)` adds a line to it.
-- `parent`: whatever the parent's `run` returned, e.g. `{ orderId }`.
+- `parent`: whatever the parent's `run` returned, e.g. `{ orderId }`. Type it with `defineFlow<{ orderId: string }>({ ... })`.
 - `subject`: the record or persona this test runs against (see Subjects below).
+
+The spec is read from the source, so write each `check("...")` name as a plain string, directly in `run`. A name built with `${...}`, or a check inside a helper function, doesn't reach `PRODUCT.md`. Helpers are fine for the steps, and can live in this folder: only `*.flow.ts` files are flows.
 
 ## Writing good flows
 
@@ -49,6 +51,7 @@ export default defineFlow({
 - **Locate like a user**: `getByRole`, `getByLabel`, `getByText`, `getByPlaceholder`. Use `getByTestId` only when nothing user-visible is stable. Never CSS classes or nth-child.
 - **Never sleep.** `expect` retries until its timeout. Give slow things a longer `timeout`, or set the flow's `timeout` (ms).
 - **Make it repeatable.** Use data the flow creates itself, or seeded records named in `PRODUCT.md`. Don't depend on another test having run first.
+- **Stay inside the app.** For a link to another site, check its `href` rather than loading the site. Stub third-party APIs with `page.route("https://api.example.com/**", (route) => route.fulfill({ json: { ok: true } }))`.
 - **Read what's already here first.** Extend the existing tree instead of starting a parallel one.
 
 ## Subjects
@@ -98,7 +101,7 @@ Every flow then starts signed in. Flows that change shared data get `writes: tru
 
 ## When a flow fails
 
-1. Read `.proofwright/report/report.md`. It names the failing step and check, and links the failure screenshot. The trace is in `.proofwright/test-results/`: `npx playwright show-trace <trace.zip>`.
+1. Read the output of `npx proofwright run`. For each failure it names the check that failed, what was expected and what the page showed, the failure screenshot, and the command that opens the trace. A test that says "failed in `home/search`" broke in that ancestor: fix that one first. The full evidence is in `.proofwright/report/report.md`.
 2. Decide which side is wrong:
    - **The app regressed**: the behavior the check describes is broken. Fix the app, not the flow.
    - **The behavior changed on purpose**: update the flow's checks, title and description to describe the new behavior. The spec diff in `PRODUCT.md` then shows reviewers what changed.
@@ -109,6 +112,8 @@ Every flow then starts signed in. Flows that change shared data get `writes: tru
 ## Starting a suite for an existing app
 
 1. Read the app's routes and main screens, and fill in the TODO sections of `PRODUCT.md`.
-2. List the journeys that matter most: signing in, the core task, creating and editing the main records, settings, billing.
+2. List the journeys that matter most: the core task first, then whatever else users rely on, such as signing in, creating and editing records, settings and billing. A small app might have only a home page and a few things to do on it; that's a root flow and a few children.
 3. Make the tree: one root per entry point, one child per step that builds on it. Start with the five to ten flows that would hurt most if they broke, then grow it with every change.
 4. `npx proofwright run`, then `npx proofwright check`.
+
+Playwright runs flows without type-checking them. If the project's `tsconfig.json` doesn't cover `{{flowsDir}}/`, include it so the editor and `tsc` catch mistakes.

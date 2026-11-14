@@ -11,6 +11,8 @@ export type FlowMeta = {
   writes: boolean;
   subjects: { name: string; note?: string; expectFail?: string }[];
   checks: string[];
+  /** `check(...)` calls whose name isn't plain text, such as `${name} works`, so the spec can't show them. */
+  dynamicChecks: number;
 };
 
 const LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\]|\\.)*\x60`;
@@ -28,27 +30,36 @@ function unquote(literal: string): string {
   return body.replace(/\\(['"`\\$])/g, "$1");
 }
 
-/** The names of the `check(...)` calls in a flow's source, in order. */
-export function checksIn(source: string): string[] {
-  return [...source.matchAll(CHECK_RE)].map((match) => unquote(match[1]!));
+/** The names of the `check(...)` calls in a flow's source, in order, and how many have no plain-text name. */
+export function checksIn(source: string): { names: string[]; dynamic: number } {
+  const names = [...source.matchAll(CHECK_RE)]
+    .map((match) => match[1]!)
+    .filter((literal) => !(literal.startsWith("`") && /(^|[^\\])\$\{/.test(literal)))
+    .map(unquote);
+  const calls = source.match(/\bcheck\(/g)?.length ?? 0;
+  return { names, dynamic: calls - names.length };
 }
 
 export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {
-  return nodes.map((node) => ({
-    id: node.id,
-    ...(node.parent ? { parent: node.parent.id } : {}),
-    file: node.file,
-    title: node.flow.title,
-    ...(node.flow.description ? { description: node.flow.description } : {}),
-    tags: node.flow.tags,
-    writes: writesOf(node),
-    subjects: subjectsOf(node)
-      .filter((subject) => subject.name)
-      .map(({ name, note, expectFail }) => ({
-        name,
-        ...(note ? { note } : {}),
-        ...(expectFail ? { expectFail } : {}),
-      })),
-    checks: checksIn(node.flow.run.toString()),
-  }));
+  return nodes.map((node) => {
+    const checks = checksIn(node.flow.run.toString());
+    return {
+      id: node.id,
+      ...(node.parent ? { parent: node.parent.id } : {}),
+      file: node.file,
+      title: node.flow.title,
+      ...(node.flow.description ? { description: node.flow.description } : {}),
+      tags: node.flow.tags,
+      writes: writesOf(node),
+      subjects: subjectsOf(node)
+        .filter((subject) => subject.name)
+        .map(({ name, note, expectFail }) => ({
+          name,
+          ...(note ? { note } : {}),
+          ...(expectFail ? { expectFail } : {}),
+        })),
+      checks: checks.names,
+      dynamicChecks: checks.dynamic,
+    };
+  });
 }

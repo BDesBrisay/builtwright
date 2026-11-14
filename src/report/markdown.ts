@@ -13,7 +13,8 @@ export function verdict(flow: FlowResult): string {
       ? "**passed, but was expected to fail.** Does the subject still show the bug?"
       : "**failed before reaching its own steps**, so the expected failure proves nothing";
   }
-  return flow.outcome === "expected" ? "passed" : "**failed**";
+  if (flow.outcome === "expected") return "passed";
+  return flow.failedIn ? `**failed in \`${flow.failedIn}\`**, before its own steps ran` : "**failed**";
 }
 
 const checksOf = (steps: readonly StepResult[]): StepResult[] =>
@@ -43,31 +44,37 @@ export const summaryOf = (report: FlowReport) => {
   };
 };
 
+/** "5 passed · 1 failed as expected against http://localhost:3000 in 4.2s" */
+export function summaryLine(report: FlowReport): string {
+  const s = summaryOf(report);
+  const parts = [
+    `${s.passed} passed`,
+    s.expectedFailures && `${s.expectedFailures} failed as expected`,
+    s.failed && `${s.failed} failed`,
+    s.flaky && `${s.flaky} flaky`,
+    s.skipped && `${s.skipped} skipped`,
+  ].filter(Boolean);
+  return `${parts.join(" · ")} against ${report.baseURL || "the app"} in ${seconds(report.durationMs)}`;
+}
+
+/** The test's own checks, or none when it failed in an ancestor before reaching its own step. */
+const ownChecks = (flow: FlowResult) => (flow.failedIn ? undefined : checksOf(flow.steps.slice(-1)));
+
 /**
  * The evidence for a PR: a summary table, then one collapsible section per test with each step,
  * check and screenshot. `imageBase` prefixes screenshot paths, e.g. a URL the shots were uploaded to.
  */
 export function renderMarkdown(
   report: FlowReport,
-  { imageBase = "", behavior }: { imageBase?: string; behavior?: string } = {},
+  {
+    imageBase = "",
+    behavior,
+    brief = false,
+  }: { imageBase?: string; behavior?: string; brief?: boolean } = {},
 ): string {
   const s = summaryOf(report);
-  const summary = [
-    `${s.passed} passed`,
-    s.expectedFailures && `${s.expectedFailures} failed as expected`,
-    s.failed && `${s.failed} failed`,
-    s.flaky && `${s.flaky} flaky`,
-    s.skipped && `${s.skipped} skipped`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const icon = s.failed || report.setupFailures.length || report.status !== "passed" ? "❌" : "✅";
-  const lines = [
-    "## Flow evidence",
-    "",
-    `${icon} **${summary}** against ${report.baseURL || "the app"} in ${seconds(report.durationMs)}`,
-    "",
-  ];
+  const lines = ["## Flow evidence", "", `${icon} ${summaryLine(report)}`, ""];
   if (behavior?.trim()) lines.push(behavior.trim(), "");
   if (report.status !== "passed" && !s.failed) lines.push(`Run status: \`${report.status}\``, "");
   for (const failure of report.setupFailures) {
@@ -77,12 +84,14 @@ export function renderMarkdown(
   if (report.flows.length) {
     lines.push("| Flow | Subject | Result | Checks |", "| --- | --- | --- | --- |");
     for (const flow of report.flows) {
-      const checks = checksOf(flow.steps.slice(-1));
+      const checks = ownChecks(flow);
+      const count = checks ? `${checks.filter((c) => c.passed).length}/${checks.length}` : "";
       lines.push(
-        `| \`${flow.flowId}\` | ${flow.subject ? `\`${flow.subject}\`` : ""} | ${cell(verdict(flow))} | ${checks.filter((c) => c.passed).length}/${checks.length} |`,
+        `| \`${flow.flowId}\` | ${flow.subject ? `\`${flow.subject}\`` : ""} | ${cell(verdict(flow))} | ${count} |`,
       );
     }
   }
+  if (brief) return `${lines.join("\n")}\n`;
   for (const flow of report.flows) {
     if (flow.outcome === "skipped") continue;
     lines.push("", "<details>", `<summary><code>${flow.title}</code>: ${verdict(flow)}</summary>`, "");

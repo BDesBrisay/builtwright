@@ -9,7 +9,7 @@ export function agentMessage(result: CheckResult): string {
     lines.push(`${i + 1}. ${problem}`);
   });
   lines.push(
-    "Then run `npx proofwright check` again. When it passes, include `npx proofwright report` in your summary.",
+    "Then run `npx proofwright check` again. When it passes, include `npx proofwright report --summary` in your reply.",
   );
   return lines.join("\n");
 }

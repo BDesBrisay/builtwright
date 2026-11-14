@@ -1,6 +1,6 @@
 import { defineFlow, expect } from "proofwright";
 
-export default defineFlow<Record<string, never>, { text: string }>({
+export default defineFlow<{ text: string }>({
   title: "Complete a todo",
   run: async ({ page, check, parent, note }) => {
     note(`Completing "${parent.text}"`);

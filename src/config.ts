@@ -144,7 +144,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
     retries: ci ? 1 : 0,
     timeout: 60_000,
     expect: { timeout: 10_000 },
-    reporter: [[ci ? "line" : "list"], [REPORTER, { outputDir: join(work, REPORT_DIR) }]],
+    reporter: [[REPORTER, { outputDir: join(work, REPORT_DIR) }]],
     use: {
       ...devices["Desktop Chrome"],
       baseURL,

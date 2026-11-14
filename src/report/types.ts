@@ -21,6 +21,8 @@ export type FlowResult = {
   status: string;
   expectFail?: string;
   skipReason?: string;
+  /** The ancestor flow whose step failed, when the test never reached its own. */
+  failedIn?: string;
   notes: string[];
   durationMs: number;
   error?: string;

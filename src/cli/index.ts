@@ -24,7 +24,9 @@ Usage: npx proofwright <command>
   check                    Verify flows load, PRODUCT.md's spec is current, and app
       [--base ref] [--ci]  changes come with flow changes. Updates the spec locally.
       [--hook cursor|claude]
-  report [--image-base url]  Print the last run's evidence as markdown, for a PR
+  report                   Print the last run's evidence as markdown, for a PR
+      [--summary]          Just the verdict and table, for a chat reply
+      [--image-base url]   Prefix screenshot links, e.g. where CI uploaded them
 
 Options:
   -c, --config <file>      The config file (default: proofwright.config.ts)
@@ -53,6 +55,7 @@ async function main(argv: string[]): Promise<number> {
       ci: { type: "boolean", default: false },
       hook: { type: "string" },
       "image-base": { type: "string" },
+      summary: { type: "boolean", default: false },
     },
   });
   const [command, ...targets] = positionals;
@@ -104,7 +107,9 @@ async function main(argv: string[]): Promise<number> {
     });
     for (const note of result.notes) console.log(`• ${note}`);
     for (const warning of result.warnings) console.log(`! ${warning}`);
-    if (result.behavior.length) console.log(`\nBehavior changes:\n${result.behavior.join("\n")}`);
+    if (result.behavior.length) {
+      console.log(`\nBehavior changes since ${result.base}:\n${result.behavior.join("\n")}`);
+    }
     if (result.problems.length) {
       console.error(`\n${result.problems.map((problem) => `✗ ${problem}`).join("\n\n")}`);
       return 1;
@@ -119,7 +124,11 @@ async function main(argv: string[]): Promise<number> {
     if (!existsSync(file)) throw new UserError("No report yet. Run `npx proofwright run` first.");
     const report = JSON.parse(readFileSync(file, "utf8")) as FlowReport;
     process.stdout.write(
-      renderMarkdown(report, { imageBase: values["image-base"], behavior: behaviorNear(dir) }),
+      renderMarkdown(report, {
+        imageBase: values["image-base"],
+        behavior: behaviorNear(dir),
+        brief: values.summary,
+      }),
     );
     return 0;
   }

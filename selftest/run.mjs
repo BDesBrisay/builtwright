@@ -56,11 +56,32 @@ try {
     "todos/add/clear [work]": "expected",
     "todos/add/complete [work]": "expected",
   });
+  assert.match(result.out, /✓ todos\/add \[legacy\] {2}failed as expected: the legacy list never counts/);
+  assert.match(result.out, /5 passed · 1 failed as expected against http:\/\/localhost:4319/);
   const md = readFileSync(join(dir, ".proofwright/report/report.md"), "utf8");
   assert.match(md, /5 passed · 1 failed as expected/);
   assert.match(md, /failed as expected: the legacy list never counts/);
   assert.match(md, /Completing "Write the release notes"/, "notes and parent state reach the report");
   assert.match(md, /!\[the counter shows 0 items left\]\(shots\/\d+-the-counter-shows-0-items-left\.png\)/);
+
+  step("a regression names the failing check, and children name the ancestor");
+  const appFile = join(dir, "app.mjs");
+  const appSource = readFileSync(appFile, "utf8");
+  writeFileSync(appFile, appSource.replace("!item.done).length", "!item.done).length * 2"));
+  result = pw("run", "todos/add", "--subject", "work");
+  writeFileSync(appFile, appSource);
+  assert.equal(result.status, 1);
+  assert.match(
+    result.out,
+    /✗ todos\/add \[work\] {2}failed[^\n]*\n\s+at check "the counter shows 1 item left"/,
+  );
+  assert.match(result.out, /Expected: "1 item left"\n\s+Received: "2 items left"/);
+  assert.match(
+    result.out,
+    /✗ todos\/add\/complete \[work\] {2}failed in `todos\/add`, before its own steps ran/,
+  );
+  assert.match(result.out, /trace: npx playwright show-trace /);
+  assert.doesNotMatch(result.out, /Call log/);
 
   step("run --read-only skips writes");
   result = pw("run", "--read-only");
@@ -101,6 +122,7 @@ try {
   assert.match(result.out, /Changed:\*\* `todos\/add`/);
   assert.match(result.out, /− the counter shows 1 item left/);
   assert.match(result.out, /\+ the counter counts it/);
+  assert.match(result.out, /Verify with `npx proofwright run todos\/add`/);
   git("checkout", "-q", "--", ".");
 
   step("an app change without a flow change fails check and both hooks");
@@ -150,6 +172,15 @@ try {
   assert.equal(result.status, 1);
   assert.match(result.out, /flows\/todos\/broken\.flow\.ts must `export default defineFlow/);
   rmSync(join(dir, "flows/todos/broken.flow.ts"));
+
+  step("a check named with code is a warning");
+  writeFileSync(
+    join(dir, "flows/todos/dynamic.flow.ts"),
+    'import { defineFlow } from "proofwright";\nexport default defineFlow({ title: "Dynamic", run: async ({ check }) => { for (const n of [1]) await check(`item ${n}`, async () => {}); } });\n',
+  );
+  result = pw("check");
+  assert.match(result.out, /flows\/todos\/dynamic\.flow\.ts names 1 check\(\.\.\.\) with code/);
+  rmSync(join(dir, "flows/todos/dynamic.flow.ts"));
 
   console.log("\nselftest passed");
 } finally {

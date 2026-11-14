@@ -4,8 +4,7 @@ import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings, SETTINGS_FILE } from "
 import { FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
 import { flowGrep } from "../flow.js";
 import { READ_ONLY_ENV } from "../register.js";
-import { summaryOf } from "../report/markdown.js";
-import { REPORT_JSON, REPORT_MARKDOWN } from "../report/reporter.js";
+import { REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
 import { LAST_RUN_FILE, type LastRun, scopeOf } from "./check.js";
 import { changesSince } from "./git.js";
@@ -78,16 +77,5 @@ export async function run(project: Project, options: RunOptions): Promise<number
   };
   writeIfChanged(join(project.work, LAST_RUN_FILE), `${JSON.stringify(lastRun, null, 2)}\n`);
 
-  const s = summaryOf(report);
-  const parts = [
-    `${s.passed} passed`,
-    s.expectedFailures && `${s.expectedFailures} failed as expected`,
-    s.failed && `${s.failed} failed`,
-    s.flaky && `${s.flaky} flaky`,
-    s.skipped && `${s.skipped} skipped`,
-    report.setupFailures.length && `setup failed (${report.setupFailures.map((f) => f.title).join(", ")})`,
-  ].filter(Boolean);
-  console.log(`\nproofwright: ${parts.join(", ")}`);
-  console.log(`Evidence: ${shown(join(project.work, REPORT_DIR, REPORT_MARKDOWN))}`);
   return status;
 }

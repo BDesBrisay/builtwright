@@ -18,6 +18,7 @@ const meta = (id: string, extra: Partial<FlowMeta> = {}): FlowMeta => ({
   writes: false,
   subjects: [],
   checks: [],
+  dynamicChecks: 0,
   ...extra,
 });
 
@@ -26,10 +27,22 @@ describe("checksIn", () => {
     const source = `async ({ page, check, ctx }) => {
       await check("the badge shows \\"1\\"", async () => {});
       await ctx.check('it\\'s saved', async () => {});
-      await check(\`total for \${subject.name}\`, async () => {}, { shot: false });
+      await check(\`costs \\\${price}\`, async () => {}, { shot: false });
       recheck("not this one");
     }`;
-    expect(checksIn(source)).toEqual(['the badge shows "1"', "it's saved", "total for ${subject.name}"]);
+    expect(checksIn(source)).toEqual({
+      names: ['the badge shows "1"', "it's saved", "costs ${price}"],
+      dynamic: 0,
+    });
+  });
+
+  it("counts names it can't read", () => {
+    const source = `async ({ check }) => {
+      await check(\`total for \${subject.name}\`, async () => {});
+      await check(name, async () => {});
+      await check("plain", async () => {});
+    }`;
+    expect(checksIn(source)).toEqual({ names: ["plain"], dynamic: 2 });
   });
 });
 

@@ -50,9 +50,15 @@ export function findProject(cwd: string, explicit?: string): Project {
         cwd: root,
         stdio: quiet ? "pipe" : "inherit",
         encoding: "utf8",
-        env: { ...process.env, ...env },
+        env: { ...colorEnv(), ...env },
       }),
   };
+}
+
+/** Playwright sets FORCE_COLOR for its workers, and Node then warns about NO_COLOR in each one. */
+function colorEnv(): NodeJS.ProcessEnv {
+  const { NO_COLOR, ...env } = process.env;
+  return NO_COLOR === undefined ? process.env : { ...env, FORCE_COLOR: "0" };
 }
 
 export type Loaded = { settings: ResolvedSettings; flows: FlowMeta[] };

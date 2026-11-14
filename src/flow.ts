@@ -29,7 +29,7 @@ export type FlowArgs<P extends FlowState = FlowState> = FlowContext & {
 
 const FLOW = Symbol.for("proofwright.flow");
 
-export type Flow<S extends FlowState = FlowState, P extends FlowState = FlowState> = {
+export type Flow<P extends FlowState = any> = {
   readonly [FLOW]: true;
   title: string;
   description?: string;
@@ -37,10 +37,10 @@ export type Flow<S extends FlowState = FlowState, P extends FlowState = FlowStat
   subjects?: Subject[];
   writes: boolean;
   timeout?: number;
-  run: (args: FlowArgs<P>) => Promise<S | void>;
+  run: (args: FlowArgs<P>) => Promise<FlowState | void>;
 };
 
-export type FlowDefinition<S extends FlowState, P extends FlowState> = {
+export type FlowDefinition<P extends FlowState> = {
   /** What the user does, as a short sentence: "Add a todo". */
   title: string;
   /** The intended behavior, for people and agents reading the spec. */
@@ -53,15 +53,18 @@ export type FlowDefinition<S extends FlowState, P extends FlowState> = {
   writes?: boolean;
   /** Test timeout in ms for this flow and its descendants. */
   timeout?: number;
-  run: (args: FlowArgs<P>) => Promise<S | void>;
+  /** What it returns is the `parent` of its children. */
+  run: (args: FlowArgs<P>) => Promise<FlowState | void>;
 };
 
 const KEBAB_RE = /^[a-z0-9][a-z0-9-]*$/;
 const TAG_RE = /^@[\w:/.-]+$/;
 
-export function defineFlow<S extends FlowState = FlowState, P extends FlowState = FlowState>(
-  definition: FlowDefinition<S, P>,
-): Flow<S, P> {
+/**
+ * One step of a user journey. The type argument types `parent`, what the parent flow returned:
+ * `defineFlow<{ orderId: string }>({ ... })`.
+ */
+export function defineFlow<P extends FlowState = FlowState>(definition: FlowDefinition<P>): Flow<P> {
   if (!definition.title?.trim()) throw new Error("A flow needs a title");
   if (typeof definition.run !== "function")
     throw new Error(`Flow "${definition.title}" needs a run function`);

@@ -3,9 +3,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXCLUDE } from "../../config.js";
+import type { FlowMeta } from "../../meta.js";
+import { runCommandFor } from "../check.js";
 import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { upsertBlock, withHook } from "../init.js";
+
+describe("runCommandFor", () => {
+  const flows = ["home", "home/count", "home/count/reload", "settings", "settings/profile"].map(
+    (id) => ({ id }) as FlowMeta,
+  );
+
+  it("names only the subtrees that cover the changed flows", () => {
+    expect(runCommandFor(["home/count", "home/count/reload"], flows)).toBe("npx proofwright run home/count");
+    expect(runCommandFor(["home/count", "settings/profile"], flows)).toBe(
+      "npx proofwright run home/count settings/profile",
+    );
+  });
+
+  it("runs everything when the change covers every flow or none", () => {
+    expect(runCommandFor(["home", "settings", "home/count"], flows)).toBe("npx proofwright run");
+    expect(runCommandFor([], flows)).toBe("npx proofwright run");
+  });
+});
 
 describe("glob", () => {
   it("matches like a gitignore-style glob", () => {

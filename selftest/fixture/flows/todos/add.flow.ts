@@ -1,6 +1,6 @@
 import { defineFlow, expect } from "proofwright";
 
-export default defineFlow<{ text: string }>({
+export default defineFlow({
   title: "Add a todo",
   description: "Typing a todo and pressing Enter adds it to the list and counts it.",
   subjects: [

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { BEHAVIOR_FILE, type ResolvedSettings } from "../config.js";
 import { toPosix, writeIfChanged } from "../discover.js";
+import type { FlowMeta } from "../meta.js";
 import { behaviorChanges, extractSpec, parseSpec, renderSpec, upsertSpec } from "../spec.js";
 import { type Changes, changesSince, fingerprint, showAt } from "./git.js";
 import { matchesAny } from "./glob.js";
@@ -44,12 +45,22 @@ export type CheckResult = {
   notes: string[];
   /** How intended behavior changed since the base. */
   behavior: string[];
+  /** The branch the change is measured from. */
+  base?: string;
   /** A `proofwright run` that would verify this change. */
   runCommand: string;
 };
 
 const list = (files: readonly string[], max = 4) =>
   files.length <= max ? files.join(", ") : `${files.slice(0, max).join(", ")} and ${files.length - max} more`;
+
+/** Running a flow runs its subtree, so the command names only the changed flows no other one covers. */
+export function runCommandFor(changed: readonly string[], flows: readonly FlowMeta[]): string {
+  const covered = (id: string, by: string) => id === by || id.startsWith(`${by}/`);
+  const subtrees = changed.filter((id) => !changed.some((other) => other !== id && covered(id, other)));
+  const everything = flows.every((flow) => subtrees.some((id) => covered(flow.id, id)));
+  return `npx proofwright run${subtrees.length && !everything ? ` ${subtrees.join(" ")}` : ""}`;
+}
 
 export function check(
   project: Project,
@@ -95,13 +106,17 @@ export function check(
     );
   }
   for (const flow of flows) {
-    if (!flow.checks.length) {
+    if (flow.dynamicChecks) {
+      result.warnings.push(
+        `${flow.file} names ${flow.dynamicChecks} check(...) with code, like \`\${name} works\`. Give each check a plain string name so ${productName} can list it.`,
+      );
+    } else if (!flow.checks.length) {
       result.warnings.push(`${flow.file} has no check(...). It only proves its steps don't throw.`);
     }
   }
 
   const changedFlows = flows.filter((flow) => scope.flowFiles.includes(flow.file)).map((flow) => flow.id);
-  result.runCommand = `npx proofwright run${changedFlows.length ? ` ${changedFlows.join(" ")}` : ""}`;
+  result.runCommand = runCommandFor(changedFlows, flows);
 
   if (!changes) {
     result.notes.push("Not a git checkout, so the coverage check was skipped.");
@@ -124,12 +139,16 @@ export function check(
   }
 
   if (changes.base) {
+    result.base = changes.base.ref;
     const before = parseSpec(extractSpec(showAt(project.root, changes.base.sha, productName) ?? ""));
     result.behavior = behaviorChanges(before, parseSpec(spec));
   }
   const behaviorFile = join(project.work, BEHAVIOR_FILE);
   if (result.behavior.length) {
-    writeIfChanged(behaviorFile, `### Behavior changes\n\n${result.behavior.join("\n")}\n`);
+    writeIfChanged(
+      behaviorFile,
+      `### Behavior changes since \`${result.base}\`\n\n${result.behavior.join("\n")}\n`,
+    );
   } else rmSync(behaviorFile, { force: true });
 
   if (requireRun && (scope.appFiles.length || scope.flowFiles.length)) {

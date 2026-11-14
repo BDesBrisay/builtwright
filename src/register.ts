@@ -15,7 +15,13 @@ import {
 } from "./flow.js";
 import { metaOf } from "./meta.js";
 
-export const ANNOTATION = { SUBJECT: "subject", EXPECT_FAIL: "expect-fail", FILE: "file" } as const;
+export const ANNOTATION = {
+  SUBJECT: "subject",
+  EXPECT_FAIL: "expect-fail",
+  FILE: "file",
+  /** The ids of the flows the test steps through, root first, space-separated. */
+  CHAIN: "chain",
+} as const;
 /** Set by `proofwright check`: where to write the flow metadata while Playwright lists tests. */
 export const DUMP_ENV = "PROOFWRIGHT_DUMP";
 export const READ_ONLY_ENV = "PROOFWRIGHT_READ_ONLY";
@@ -50,6 +56,12 @@ export function flowTests(
     subjectsOf(node).map((subject): FlowTest => {
       const annotation: { type: string; description: string }[] = [
         { type: ANNOTATION.FILE, description: node.file },
+        {
+          type: ANNOTATION.CHAIN,
+          description: chainOf(node)
+            .map((n) => n.id)
+            .join(" "),
+        },
       ];
       if (subject.name) {
         const description = subject.note ? `${subject.name}: ${subject.note}` : subject.name;

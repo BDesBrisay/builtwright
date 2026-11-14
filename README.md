@@ -59,7 +59,7 @@ flowchart LR
 
 1. The agent reads `PRODUCT.md` to learn the product and how to run it.
 2. It changes the app and adds or updates the flow that proves the change.
-3. `npx proofwright run` starts the app (or reuses a running one), runs the flows, and writes evidence: a markdown report with a screenshot of every check.
+3. `npx proofwright run` starts the app (or reuses a running one) and runs the flows. It prints a line per test, and for each failure the check that failed, what the page showed, a screenshot and the trace. It also writes evidence: a markdown report with a screenshot of every check.
 4. `npx proofwright check` regenerates the Behavior section of `PRODUCT.md` and fails if app code changed without a flow.
 5. When the agent tries to stop early, the stop hook sends it back with what's missing: a flow, or a passing run of its latest changes.
 6. In CI, the same check runs, every flow runs, and the evidence is posted on the PR, including how intended behavior changed.
@@ -84,8 +84,8 @@ export default defineFlow({
 
 - **The file's path is its id**, and its parent is the flow of the folder it sits in. Adding a flow is adding a file; there's no registry.
 - **Each test replays its chain** from the root, then runs its own steps. `npx proofwright run home/search` runs that flow and everything under it.
-- **`check(name, fn)`** is one claim about the product. The name goes into the spec, and the report shows a screenshot of each check passing or failing.
-- `run` also gets `shot(caption, locator?)`, `note(text)`, `parent` (what the parent's `run` returned) and `subject` (below).
+- **`check(name, fn)`** is one claim about the product. The name goes into the spec, so write it as a plain string; the report shows a screenshot of each check passing or failing.
+- `run` also gets `shot(caption, locator?)`, `note(text)`, `parent` (what the parent's `run` returned; type it with `defineFlow<{ orderId: string }>`) and `subject` (below).
 
 ### Subjects and expected failures
 
@@ -148,7 +148,7 @@ On a branch, `check` compares this section with the base branch's and lists the 
 | `npx proofwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                               |
 | `npx proofwright run [flow...]` | Run flows and their subtrees (all by default). `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
 | `npx proofwright check`         | Flows load, the spec is current, app changes come with flow changes. `--base <ref>`, `--ci`                                                         |
-| `npx proofwright report`        | Print the last run's evidence as markdown. `--image-base <url>` prefixes screenshot links                                                           |
+| `npx proofwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links            |
 
 `flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c proofwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
 
