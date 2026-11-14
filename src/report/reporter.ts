@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import type {
   FullConfig,
@@ -51,6 +52,19 @@ const isFinal = (test: TestCase, result: TestResult) =>
 
 const shown = (path: string) => relative(process.cwd(), path) || path;
 
+const OWN_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+
+/** Where in the user's files an error was thrown, such as the flow that called `defineFlow` wrong. */
+function userFrame(stack: string | undefined): string | undefined {
+  for (const match of stack?.matchAll(/((?:file:\/\/)?(?:\/|[A-Za-z]:[\\/])[^():\n]+):(\d+):\d+/g) ?? []) {
+    const file = match[1]!.startsWith("file://") ? fileURLToPath(match[1]!) : match[1]!;
+    if (!file.startsWith(OWN_DIR) && !/[\\/](?:node_modules|\.proofwright)[\\/]/.test(file)) {
+      return `${shown(file)}:${match[2]}`;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Prints one line per test and the essentials of each failure, and writes `report.json`,
  * `report.md` and the screenshots they link to.
@@ -62,6 +76,7 @@ export default class ProofwrightReporter implements Reporter {
   private startedAt = new Date();
   private baseURL = "";
   private shotCount = 0;
+  private errorCount = 0;
   /** Flows whose own test is in this run, so a descendant failing in one needn't repeat its error. */
   private readonly flowsInRun = new Set<string>();
 
@@ -95,7 +110,10 @@ export default class ProofwrightReporter implements Reporter {
   }
 
   onError(error: TestError): void {
-    console.error(`\n✗ ${clean(error.message) ?? "Unknown error"}\n`);
+    const message = clean(error.message) ?? "Unknown error";
+    if (this.errorCount++ && /No tests found/.test(message)) return;
+    const at = userFrame(clean(error.stack));
+    console.error(`\n✗ ${message}${at && !message.includes(at) ? `\n  at ${at}` : ""}\n`);
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
@@ -191,6 +209,10 @@ export default class ProofwrightReporter implements Reporter {
     writeFileSync(join(this.outputDir, REPORT_JSON), `${JSON.stringify(report, null, 2)}\n`);
     const markdown = join(this.outputDir, REPORT_MARKDOWN);
     writeFileSync(markdown, renderMarkdown(report, { behavior: behaviorNear(this.outputDir) }));
+    if (!this.results.size && this.errorCount) {
+      console.log("No flows ran. Fix the error above.");
+      return;
+    }
     console.log(`\n${summaryLine(report)}`);
     console.log(`Evidence: ${shown(markdown)}`);
   }

@@ -74,8 +74,23 @@ export function loadFlows(project: Project): Loaded {
   );
   const settingsFile = join(project.work, SETTINGS_FILE);
   if (result.status !== 0 || !existsSync(settingsFile)) {
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
-    throw new UserError(`Couldn't load the flows:\n${output || `playwright exited with ${result.status}`}`);
+    let inGenerated = false;
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`
+      .split("\n")
+      .filter((line) => !/^(?:Listing tests:|Total: \d+ tests? in \d+ files?)$/.test(line.trim()))
+      .filter((line) => {
+        if (/^\s*at (?:flows|setup)\.spec\.ts:\d+$/.test(line)) inGenerated = true;
+        else if (inGenerated && !/^\s*(?:$|>|\d+ \||\|)/.test(line)) inGenerated = false;
+        return !inGenerated;
+      })
+      .filter((line) => !/^\s+at .*:\d+:\d+\)?$/.test(line))
+      .map((line) =>
+        line.replace(/^(\s*at )(\.\.?\/\S+)/, (_, at, path) => `${at}${shown(resolve(project.work, path))}`),
+      )
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    throw new UserError(`Couldn't load the flows:\n\n${output || `playwright exited with ${result.status}`}`);
   }
   const settings = JSON.parse(readFileSync(settingsFile, "utf8")) as ResolvedSettings;
   const flows = existsSync(dump) ? (JSON.parse(readFileSync(dump, "utf8")) as FlowMeta[]) : [];

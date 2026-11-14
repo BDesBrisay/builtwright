@@ -180,6 +180,16 @@ try {
   result = pw("check");
   assert.equal(result.status, 1);
   assert.match(result.out, /flows\/todos\/broken\.flow\.ts must `export default defineFlow/);
+  assert.doesNotMatch(result.out, /Listing tests|flows\.spec\.ts/);
+  writeFileSync(
+    join(dir, "flows/todos/broken.flow.ts"),
+    'import { defineFlow } from "proofwright";\n\nexport default defineFlow({ title: "", run: async () => {} });\n',
+  );
+  result = pw("run");
+  assert.equal(result.status, 1);
+  assert.match(result.out, /A flow needs a title\n {2}at flows\/todos\/broken\.flow\.ts:3/);
+  assert.match(result.out, /No flows ran\. Fix the error above\./);
+  assert.doesNotMatch(result.out, /No tests found|0 passed/);
   rmSync(join(dir, "flows/todos/broken.flow.ts"));
 
   step("checks named with code and type errors are warnings");
