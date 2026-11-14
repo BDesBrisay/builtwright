@@ -9,6 +9,7 @@ import { REPORT_JSON, REPORT_MARKDOWN } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
 import { LAST_RUN_FILE, type LastRun, scopeOf } from "./check.js";
 import { changesSince } from "./git.js";
+import { isUp } from "./init.js";
 import { type Project, shown } from "./project.js";
 
 export type RunOptions = {
@@ -44,8 +45,11 @@ export function flowIdOf(arg: string, project: Project, settings?: ResolvedSetti
   return id.replace(/^\.\//, "");
 }
 
-export function run(project: Project, options: RunOptions): number {
+export async function run(project: Project, options: RunOptions): Promise<number> {
   const before = readSettings(project);
+  if (before?.startsApp && !options.baseUrl && !process.env.CI && (await isUp(before.baseURL))) {
+    console.log(`Using the app already running at ${before.baseURL}. Make sure it's this project.`);
+  }
   const flows = options.flows.map((arg) => flowIdOf(arg, project, before));
   const args = ["--grep", options.grep ?? flowGrep({ flows, subject: options.subject })];
   if (options.headed) args.push("--headed");

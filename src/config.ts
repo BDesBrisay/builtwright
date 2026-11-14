@@ -45,6 +45,8 @@ export type ResolvedSettings = {
   setup?: string;
   coverage: { include: string[]; exclude: string[] };
   baseURL: string;
+  /** Whether the config starts the app itself (`app.command`, and no external URL). */
+  startsApp: boolean;
 };
 
 export const WORK_DIR = ".proofwright";
@@ -128,6 +130,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
       exclude: [...DEFAULT_EXCLUDE, ...(options.coverage?.exclude ?? [])],
     },
     baseURL,
+    startsApp: !!options.app?.command && !externalUrl,
   };
   writeIfChanged(join(work, SETTINGS_FILE), `${JSON.stringify(settings, null, 2)}\n`);
 

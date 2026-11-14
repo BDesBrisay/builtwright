@@ -60,7 +60,17 @@ export type InitOptions = {
   force: boolean;
 };
 
-export function init(root: string, options: InitOptions): void {
+/** Whether anything answers at `url`. */
+export async function isUp(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(1500), redirect: "manual" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function init(root: string, options: InitOptions): Promise<void> {
   if (!existsSync(join(root, "package.json"))) {
     throw new UserError("No package.json here. Run `npx proofwright init` in your web app's folder.");
   }
@@ -71,7 +81,8 @@ export function init(root: string, options: InitOptions): void {
   const found = detect(root, dir === "." ? [root] : [root, gitRoot]);
   const written: string[] = [];
   const write = (path: string, content: string, { overwrite = false } = {}) => {
-    if (existsSync(path) && !overwrite && !options.force) return;
+    if (existsSync(path) && ((!overwrite && !options.force) || readFileSync(path, "utf8") === content))
+      return;
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
     written.push(toPosix(relative(root, path)) || path);
@@ -118,7 +129,8 @@ export function init(root: string, options: InitOptions): void {
   const agents = existsSync(agentsPath) ? readFileSync(agentsPath, "utf8") : "";
   write(agentsPath, upsertBlock(agents, block), { overwrite: true });
   const claudePath = join(gitRoot, "CLAUDE.md");
-  const usesClaude = existsSync(claudePath) || existsSync(join(gitRoot, ".claude"));
+  const usesClaude =
+    existsSync(claudePath) || existsSync(join(gitRoot, ".claude")) || !!options.hooks?.includes("claude");
   if (existsSync(claudePath)) {
     const claude = readFileSync(claudePath, "utf8");
     if (!claude.includes("@AGENTS.md")) write(claudePath, upsertBlock(claude, block), { overwrite: true });
@@ -178,6 +190,11 @@ export function init(root: string, options: InitOptions): void {
   }
 
   for (const file of written) console.log(`  wrote ${file}`);
+  if (await isUp(found.url)) {
+    console.log(
+      `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in proofwright.config.ts, or the flows will test the wrong app.`,
+    );
+  }
 
   const missing = [
     ...(found.hasProofwright ? [] : ["proofwright"]),

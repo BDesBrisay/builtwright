@@ -31,7 +31,7 @@ Options:
   -h, --help
 `;
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const dashDash = argv.indexOf("--");
   const { values, positionals } = parseArgs({
     args: dashDash < 0 ? argv : argv.slice(0, dashDash),
@@ -67,7 +67,7 @@ function main(argv: string[]): number {
     if (hooks?.some((hook) => hook !== "cursor" && hook !== "claude")) {
       throw new UserError("--hooks takes cursor, claude, both (cursor,claude) or none");
     }
-    init(process.cwd(), {
+    await init(process.cwd(), {
       install: !values["no-install"],
       ci: !values["no-ci"],
       hooks: hooks as Hook[] | undefined,
@@ -128,7 +128,7 @@ function main(argv: string[]): number {
 }
 
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   if (
     error instanceof UserError ||
