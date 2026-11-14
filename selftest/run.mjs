@@ -34,7 +34,7 @@ const step = (name) => console.log(`• ${name}`);
 try {
   cpSync(join(repo, "selftest/fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@playwright"), { recursive: true });
-  for (const pkg of ["@playwright/test", "playwright", "playwright-core"]) {
+  for (const pkg of ["@playwright/test", "playwright", "playwright-core", "typescript"]) {
     symlinkSync(join(repo, "node_modules", pkg), join(dir, "node_modules", pkg));
   }
   symlinkSync(repo, join(dir, "node_modules/proofwright"));
@@ -101,6 +101,7 @@ try {
   step("check writes the spec, then --ci passes");
   result = pw("check");
   assert.equal(result.status, 0, result.out);
+  assert.doesNotMatch(result.out, /type errors/, result.out);
   const product = readFileSync(join(dir, "PRODUCT.md"), "utf8");
   assert.match(product, /### `todos\/add`: Add a todo/);
   assert.match(product, /`legacy` \(expected to fail: the legacy list never counts\)/);
@@ -174,13 +175,17 @@ try {
   assert.match(result.out, /flows\/todos\/broken\.flow\.ts must `export default defineFlow/);
   rmSync(join(dir, "flows/todos/broken.flow.ts"));
 
-  step("a check named with code is a warning");
+  step("checks named with code and type errors are warnings");
   writeFileSync(
     join(dir, "flows/todos/dynamic.flow.ts"),
-    'import { defineFlow } from "proofwright";\nexport default defineFlow({ title: "Dynamic", run: async ({ check }) => { for (const n of [1]) await check(`item ${n}`, async () => {}); } });\n',
+    'import { defineFlow } from "proofwright";\nexport default defineFlow({ title: "Dynamic", run: async ({ check }) => { const label: string = 1; for (const n of [1]) await check(`item ${n} ${label}`, async () => {}); } });\n',
   );
   result = pw("check");
   assert.match(result.out, /flows\/todos\/dynamic\.flow\.ts names 1 check\(\.\.\.\) with code/);
+  assert.match(
+    result.out,
+    /type errors[\s\S]*flows\/todos\/dynamic\.flow\.ts:2 Type 'number' is not assignable/,
+  );
   rmSync(join(dir, "flows/todos/dynamic.flow.ts"));
 
   console.log("\nselftest passed");

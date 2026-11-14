@@ -42,7 +42,9 @@ export default defineFlow({
 - `parent`: whatever the parent's `run` returned, e.g. `{ orderId }`. Type it with `defineFlow<{ orderId: string }>({ ... })`.
 - `subject`: the record or persona this test runs against (see Subjects below).
 
-The spec is read from the source, so write each `check("...")` name as a plain string, directly in `run`. A name built with `${...}`, or a check inside a helper function, doesn't reach `PRODUCT.md`. Helpers are fine for the steps, and can live in this folder: only `*.flow.ts` files are flows.
+Every test starts in a fresh browser: no cookies, no localStorage, unless `setup` signed in. To start from saved state, seed it in the root flow before the first page load, e.g. `await page.addInitScript(() => localStorage.setItem("theme", "dark"))` before `page.goto("/")`. Per-record state belongs in a subject.
+
+The spec is read from the source, so write each `check("...")` name as a plain string, directly in `run`, and assert the value the name states: `check("the count is still 3 after a reload", ...)` expects `"Count is 3"`, not `parent.count`. A name built with `${...}`, or a check inside a helper function, doesn't reach `PRODUCT.md`. Helpers are fine for the steps, and can live in this folder: only `*.flow.ts` files are flows.
 
 ## Writing good flows
 
@@ -53,6 +55,7 @@ The spec is read from the source, so write each `check("...")` name as a plain s
 - **Make it repeatable.** Use data the flow creates itself, or seeded records named in `PRODUCT.md`. Don't depend on another test having run first.
 - **Stay inside the app.** For a link to another site, check its `href` rather than loading the site. Stub third-party APIs with `page.route("https://api.example.com/**", (route) => route.fulfill({ json: { ok: true } }))`.
 - **Read what's already here first.** Extend the existing tree instead of starting a parallel one.
+- **Keep them type-clean.** Playwright runs flows without type-checking them, so `npx proofwright check` does, and warns about errors.
 
 ## Subjects
 
@@ -115,5 +118,3 @@ Every flow then starts signed in. Flows that change shared data get `writes: tru
 2. List the journeys that matter most: the core task first, then whatever else users rely on, such as signing in, creating and editing records, settings and billing. A small app might have only a home page and a few things to do on it; that's a root flow and a few children.
 3. Make the tree: one root per entry point, one child per step that builds on it. Start with the five to ten flows that would hurt most if they broke, then grow it with every change.
 4. `npx proofwright run`, then `npx proofwright check`.
-
-Playwright runs flows without type-checking them. If the project's `tsconfig.json` doesn't cover `{{flowsDir}}/`, include it so the editor and `tsc` catch mistakes.

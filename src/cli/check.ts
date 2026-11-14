@@ -7,6 +7,7 @@ import { behaviorChanges, extractSpec, parseSpec, renderSpec, upsertSpec } from 
 import { type Changes, changesSince, fingerprint, showAt } from "./git.js";
 import { matchesAny } from "./glob.js";
 import { loadFlows, type Project, UserError } from "./project.js";
+import { flowTypeErrors } from "./typecheck.js";
 
 export const LAST_RUN_FILE = "last-run.json";
 export const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
@@ -113,6 +114,16 @@ export function check(
     } else if (!flow.checks.length) {
       result.warnings.push(`${flow.file} has no check(...). It only proves its steps don't throw.`);
     }
+  }
+
+  const typeErrors = flowTypeErrors(settings.root, project.work, settings.flowsDir) ?? [];
+  if (typeErrors.length) {
+    result.warnings.push(
+      `The flows have type errors. Playwright runs them anyway, but fix them:\n${typeErrors
+        .slice(0, 5)
+        .map((error) => `    ${error}`)
+        .join("\n")}${typeErrors.length > 5 ? `\n    and ${typeErrors.length - 5} more` : ""}`,
+    );
   }
 
   const changedFlows = flows.filter((flow) => scope.flowFiles.includes(flow.file)).map((flow) => flow.id);

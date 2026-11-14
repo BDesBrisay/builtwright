@@ -30,14 +30,20 @@ function unquote(literal: string): string {
   return body.replace(/\\(['"`\\$])/g, "$1");
 }
 
+const TEMPLATE_WITH_VALUE = String.raw`\x60(?:[^\x60\\$]|\\.|\$(?!\{))*\$\{`;
+/** A name built in code: a template with a `${}` value, or a variable. `locator.check()` has neither. */
+const DYNAMIC_CHECK_RE = new RegExp(
+  String.raw`\bcheck\(\s*(?:${TEMPLATE_WITH_VALUE}|[A-Za-z_$][\w$.]*\s*,)`,
+  "g",
+);
+
 /** The names of the `check(...)` calls in a flow's source, in order, and how many have no plain-text name. */
 export function checksIn(source: string): { names: string[]; dynamic: number } {
   const names = [...source.matchAll(CHECK_RE)]
     .map((match) => match[1]!)
     .filter((literal) => !(literal.startsWith("`") && /(^|[^\\])\$\{/.test(literal)))
     .map(unquote);
-  const calls = source.match(/\bcheck\(/g)?.length ?? 0;
-  return { names, dynamic: calls - names.length };
+  return { names, dynamic: source.match(DYNAMIC_CHECK_RE)?.length ?? 0 };
 }
 
 export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {

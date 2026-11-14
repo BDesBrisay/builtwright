@@ -41,6 +41,8 @@ describe("checksIn", () => {
       await check(\`total for \${subject.name}\`, async () => {});
       await check(name, async () => {});
       await check("plain", async () => {});
+      await page.getByRole("checkbox").check();
+      await box.check({ force: true });
     }`;
     expect(checksIn(source)).toEqual({ names: ["plain"], dynamic: 2 });
   });

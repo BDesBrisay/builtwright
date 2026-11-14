@@ -169,7 +169,7 @@ On a branch, `check` compares this section with the base branch's and lists the 
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx proofwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                               |
 | `npx proofwright run [flow...]` | Run flows and their subtrees (all by default). `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
-| `npx proofwright check`         | Flows load, the spec is current, app changes come with flow changes. `--base <ref>`, `--ci`                                                         |
+| `npx proofwright check`         | Flows load and type-check, the spec is current, app changes come with flow changes. `--base <ref>`, `--ci`                                          |
 | `npx proofwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links            |
 
 `flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c proofwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.

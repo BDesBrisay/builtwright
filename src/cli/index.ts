@@ -23,7 +23,8 @@ Usage: npx proofwright <command>
       [--base-url url] [-- playwright args]
   check                    Verify flows load, PRODUCT.md's spec is current, and app
       [--base ref] [--ci]  changes come with flow changes. Updates the spec locally.
-      [--hook cursor|claude]
+      [--hook cursor|claude]  The base defaults to $PROOFWRIGHT_BASE, the PR's base
+                           branch in CI, then origin/HEAD, main or master.
   report                   Print the last run's evidence as markdown, for a PR
       [--summary]          Just the verdict and table, for a chat reply
       [--image-base url]   Prefix screenshot links, e.g. where CI uploaded them
