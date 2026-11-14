@@ -61,6 +61,8 @@ export type InitOptions = {
 };
 
 /** Whether anything answers at `url`. */
+const isIgnored = (gitRoot: string, path: string) => git(gitRoot, ["check-ignore", "-q", path]) !== undefined;
+
 export async function isUp(url: string): Promise<boolean> {
   try {
     await fetch(url, { signal: AbortSignal.timeout(1500), redirect: "manual" });
@@ -138,9 +140,10 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   } else if (usesClaude) write(claudePath, "@AGENTS.md\n");
 
   const hooks = options.hooks ?? (usesClaude ? ["cursor", "claude"] : ["cursor"]);
+  const hookPath = (hook: Hook) =>
+    hook === "cursor" ? join(gitRoot, ".cursor", "hooks.json") : join(gitRoot, ".claude", "settings.json");
   for (const hook of hooks) {
-    const path =
-      hook === "cursor" ? join(gitRoot, ".cursor", "hooks.json") : join(gitRoot, ".claude", "settings.json");
+    const path = hookPath(hook);
     const current = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
     const command = `${cd}npx --no-install proofwright check --hook ${hook}`;
     write(path, `${JSON.stringify(withHook(current, hook, command), null, 2)}\n`, {
@@ -191,6 +194,18 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
 
   for (const file of written) console.log(`  wrote ${file}`);
+  const shared = [
+    agentsPath,
+    claudePath,
+    ...hooks.map(hookPath),
+    join(gitRoot, ".github", "workflows", "proofwright.yml"),
+  ];
+  for (const path of shared.filter((path) => existsSync(path) && isIgnored(gitRoot, path))) {
+    const file = toPosix(relative(root, path));
+    console.log(
+      `\n! ${file} is gitignored, so it only works on this machine. To share it with your team: git add -f ${file}`,
+    );
+  }
   if (await isUp(found.url)) {
     console.log(
       `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in proofwright.config.ts, or the flows will test the wrong app.`,

@@ -190,7 +190,7 @@ export default defineConfig({
   setup: "flows/setup.ts",
   product: "PRODUCT.md",
   coverage: {
-    include: ["src/**", "app/**"], // app code: a change here needs a flow change
+    include: ["src/**", "app/**"], // app code: a change here needs a flow change; "../api/**" reaches a sibling package
     exclude: ["src/generated/**"], // added to the defaults (docs, tests, lockfiles, dotfiles)
   },
   readOnly: false, // true skips flows marked `writes: true`

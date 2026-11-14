@@ -4,10 +4,35 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXCLUDE } from "../../config.js";
 import type { FlowMeta } from "../../meta.js";
-import { runCommandFor } from "../check.js";
+import { runCommandFor, scopeOf } from "../check.js";
 import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { upsertBlock, withHook } from "../init.js";
+
+describe("scopeOf", () => {
+  const settings = {
+    root: "/repo/web",
+    flowsDir: "/repo/web/flows",
+    product: "/repo/web/PRODUCT.md",
+    coverage: { include: ["src/**", "../server/src/**"], exclude: [...DEFAULT_EXCLUDE] },
+    baseURL: "http://localhost:3000",
+    startsApp: true,
+  };
+
+  it("counts app files, and files outside the project only through ../ patterns", () => {
+    const files = [
+      "src/a.tsx",
+      "flows/a.flow.ts",
+      "PRODUCT.md",
+      "../server/src/b.ts",
+      "../docs/c.ts",
+      "README.md",
+    ];
+    const scope = scopeOf(settings, { gitRoot: "/repo", files, messages: "" });
+    expect(scope.appFiles).toEqual(["src/a.tsx", "../server/src/b.ts"]);
+    expect(scope.flowFiles).toEqual(["flows/a.flow.ts"]);
+  });
+});
 
 describe("runCommandFor", () => {
   const flows = ["home", "home/count", "home/count/reload", "settings", "settings/profile"].map(

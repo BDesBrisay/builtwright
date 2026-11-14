@@ -22,13 +22,15 @@ export function scopeOf(settings: ResolvedSettings, changes: Changes | undefined
   const product = toPosix(relative(settings.root, settings.product));
   const files = changes?.files ?? [];
   const flowFiles = files.filter((file) => file.startsWith(`${flowsDir}/`));
+  const { include, exclude } = settings.coverage;
+  /** Files outside the project count only through patterns that reach out, like `../server/**`. */
+  const outward = include.filter((pattern) => pattern.startsWith("../"));
   const appFiles = files.filter(
     (file) =>
       !file.startsWith(`${flowsDir}/`) &&
-      !file.startsWith("../") &&
       file !== product &&
-      matchesAny(file, settings.coverage.include) &&
-      !matchesAny(file, settings.coverage.exclude),
+      matchesAny(file, file.startsWith("../") ? outward : include) &&
+      !matchesAny(file.replace(/^(\.\.\/)+/, ""), exclude),
   );
   return {
     flowsDir,
