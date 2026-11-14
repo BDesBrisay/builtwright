@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { toPosix } from "../discover.js";
+import { UserError } from "./project.js";
 
 export function git(cwd: string, args: string[]): string | undefined {
   const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -29,7 +30,8 @@ function findBase(cwd: string, explicit?: string): { ref: string; sha: string } 
   for (const ref of candidates) {
     const sha = git(cwd, ["merge-base", "HEAD", ref])?.trim();
     if (sha) return { ref, sha };
-    if (ref === explicit) throw new Error(`Can't find the base "${ref}". Fetch it, or pass another --base.`);
+    if (ref === explicit)
+      throw new UserError(`Can't find the base "${ref}". Fetch it, or pass another --base.`);
   }
   return undefined;
 }

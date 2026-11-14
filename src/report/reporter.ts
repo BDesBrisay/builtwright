@@ -149,7 +149,7 @@ export default class ProofwrightReporter implements Reporter {
     const shot = failed?.shots.at(-1) ?? flow.steps.flatMap((s) => s.shots).at(-1);
     if (shot) console.log(`      screenshot: ${shown(join(this.outputDir, shot.file))}`);
     const trace = result.attachments.find((a) => a.name === "trace")?.path;
-    if (trace) console.log(`      trace: npx playwright show-trace ${shown(trace)}`);
+    if (trace && existsSync(trace)) console.log(`      trace: npx playwright show-trace ${shown(trace)}`);
   }
 
   /** Keeps the screenshots of the test's own flow and of failed steps; ancestors' are noise. */
