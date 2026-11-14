@@ -98,6 +98,12 @@ try {
     "todos/add/complete [work]",
   ]);
 
+  step("an unknown flow fails before the app starts, with suggestions");
+  result = pw("run", "clear");
+  assert.equal(result.status, 1);
+  assert.match(result.out, /No flow "clear" in flows\/.*Did you mean todos\/add\/clear\?/);
+  assert.doesNotMatch(result.out, /passed/);
+
   step("check writes the spec, then --ci passes");
   result = pw("check");
   assert.equal(result.status, 0, result.out);

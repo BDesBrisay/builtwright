@@ -32,6 +32,7 @@ Usage: npx proofwright <command>
 Options:
   -c, --config <file>      The config file (default: proofwright.config.ts)
   -h, --help
+  -v, --version
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -42,6 +43,7 @@ async function main(argv: string[]): Promise<number> {
     options: {
       config: { type: "string", short: "c" },
       help: { type: "boolean", short: "h", default: false },
+      version: { type: "boolean", short: "v", default: false },
       "no-install": { type: "boolean", default: false },
       "no-ci": { type: "boolean", default: false },
       hooks: { type: "string" },
@@ -60,6 +62,11 @@ async function main(argv: string[]): Promise<number> {
     },
   });
   const [command, ...targets] = positionals;
+  if (values.version) {
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+    console.log(pkg.version);
+    return 0;
+  }
   if (values.help || !command) {
     console.log(USAGE);
     return command || values.help ? 0 : 1;
