@@ -50,10 +50,10 @@ export type ResolvedSettings = {
 
 export const WORK_DIR = ".proofwright";
 export const SETTINGS_FILE = "settings.json";
-export const ENTRY_FILE = "flows.spec.ts";
-export const SETUP_ENTRY_FILE = "setup.spec.ts";
+const ENTRY_FILE = "flows.spec.ts";
+const SETUP_ENTRY_FILE = "setup.spec.ts";
 export const BEHAVIOR_FILE = "behavior.md";
-export const AUTH_FILE = "auth.json";
+const AUTH_FILE = "auth.json";
 export const REPORT_DIR = "report";
 export const BASE_URL_ENV = "PROOFWRIGHT_BASE_URL";
 
@@ -110,6 +110,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
   const setup = options.setup ? at(options.setup) : undefined;
   const externalUrl = process.env[BASE_URL_ENV];
   const baseURL = externalUrl ?? options.app?.url ?? "http://localhost:3000";
+  const command = externalUrl ? undefined : options.app?.command;
 
   writeIfChanged(
     join(work, ENTRY_FILE),
@@ -128,7 +129,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
       exclude: [...DEFAULT_EXCLUDE, ...(options.coverage?.exclude ?? [])],
     },
     baseURL,
-    startsApp: !!options.app?.command && !externalUrl,
+    startsApp: !!command,
   };
   writeIfChanged(join(work, SETTINGS_FILE), `${JSON.stringify(settings, null, 2)}\n`);
 
@@ -153,10 +154,10 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
       ...options.use,
       ...extraUse,
     },
-    ...(options.app?.command && !externalUrl
+    ...(command && options.app
       ? {
           webServer: {
-            command: options.app.command,
+            command,
             url: options.app.url,
             cwd: root,
             reuseExistingServer: !ci,

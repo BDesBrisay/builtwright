@@ -10,7 +10,7 @@ import { loadFlows, type Project, UserError } from "./project.js";
 import { flowTypeErrors } from "./typecheck.js";
 
 export const LAST_RUN_FILE = "last-run.json";
-export const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
+const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
 const NO_FLOW_RE = /^no-flow:\s*(.+)$/im;
 const TODO_MARK = "<!-- TODO";
 

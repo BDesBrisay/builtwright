@@ -138,7 +138,7 @@ export function chainOf(node: FlowNode): FlowNode[] {
   return chain;
 }
 
-export const NO_SUBJECT: Subject = Object.freeze({ name: "" });
+const NO_SUBJECT: Subject = Object.freeze({ name: "" });
 
 /**
  * The subjects a flow runs against: its own, or its nearest ancestor's minus the ones expected

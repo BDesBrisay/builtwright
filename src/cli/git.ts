@@ -15,7 +15,7 @@ const lines = (text: string | undefined) => (text ?? "").split("\n").filter(Bool
  * The commit this change branched from. `--base`, then `PROOFWRIGHT_BASE`, then the PR's base
  * branch in GitHub Actions, then the remote's default branch, then main or master.
  */
-export function findBase(cwd: string, explicit?: string): { ref: string; sha: string } | undefined {
+function findBase(cwd: string, explicit?: string): { ref: string; sha: string } | undefined {
   const candidates = [
     explicit,
     process.env.PROOFWRIGHT_BASE,

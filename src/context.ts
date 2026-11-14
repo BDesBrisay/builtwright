@@ -2,7 +2,7 @@ import { type Locator, type Page, test } from "@playwright/test";
 
 export const CHECK_PREFIX = "check: ";
 export const SHOT_TYPE = "image/png";
-export const FAILED_SHOT_PREFIX = "failed: ";
+const FAILED_SHOT_PREFIX = "failed: ";
 export const NOTE = "note";
 /** An element screenshot waits for the element, and a failed check's target may never appear. */
 const SHOT_TIMEOUT_MS = 5_000;

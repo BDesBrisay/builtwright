@@ -35,7 +35,7 @@ npx proofwright init
 | `PRODUCT.md`                                         | The source of truth, with TODO sections and the generated Behavior section |
 | `AGENTS.md` (and `CLAUDE.md` if you use Claude Code) | The rule: every change ships with a passing flow                           |
 | `.cursor/hooks.json`, `.claude/settings.json`        | Stop hooks that run `proofwright check` before the agent finishes          |
-| `.github/workflows/proofwright.yml`                  | CI: check, run every flow, comment the evidence on the PR                  |
+| `.github/workflows/proofwright.yml`                  | CI: check, run every flow, comment the results on the PR                   |
 
 It also installs `proofwright` and `@playwright/test` and downloads Chromium. Then ask your coding agent:
 
@@ -62,7 +62,7 @@ flowchart LR
 3. `npx proofwright run` starts the app (or reuses a running one) and runs the flows. It prints a line per test, and for each failure the check that failed, what the page showed, a screenshot and the trace. It also writes evidence: a markdown report with a screenshot of every check.
 4. `npx proofwright check` regenerates the Behavior section of `PRODUCT.md` and fails if app code changed without a flow.
 5. When the agent tries to stop early, the stop hook sends it back with what's missing: a flow, or a passing run of its latest changes.
-6. In CI, the same check runs, every flow runs, and the evidence is posted on the PR, including how intended behavior changed.
+6. In CI, the same check runs and every flow runs. A comment on the PR shows how intended behavior changed and each flow's result, and links to the screenshots and traces.
 
 A failing run tells the agent exactly what broke:
 

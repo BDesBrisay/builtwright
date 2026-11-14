@@ -206,7 +206,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
       `\n! ${file} is gitignored, so it only works on this machine. To share it with your team: git add -f ${file}`,
     );
   }
-  if (await isUp(found.url)) {
+  if (fresh && (await isUp(found.url))) {
     console.log(
       `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in proofwright.config.ts, or the flows will test the wrong app.`,
     );

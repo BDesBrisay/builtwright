@@ -52,7 +52,7 @@ function stepLines(step: StepResult, depth: number, imageBase: string): string[]
   return lines;
 }
 
-export const summaryOf = (report: FlowReport) => {
+const summaryOf = (report: FlowReport) => {
   const count = (predicate: (flow: FlowResult) => boolean) => report.flows.filter(predicate).length;
   return {
     passed: count((f) => f.outcome === "expected" && !f.expectFail),

@@ -27,8 +27,8 @@ import {
 import type { FlowReport, FlowResult, ShotResult, StepResult } from "./types.js";
 
 export const REPORT_JSON = "report.json";
-export const REPORT_MARKDOWN = "report.md";
-export const SHOTS_DIR = "shots";
+const REPORT_MARKDOWN = "report.md";
+const SHOTS_DIR = "shots";
 
 const clean = (text: string | undefined) =>
   text === undefined ? undefined : stripVTControlCharacters(text).trim();

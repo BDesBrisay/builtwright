@@ -48,7 +48,7 @@ export type Detected = {
   hasProofwright: boolean;
 };
 
-export function detectPackageManager(dir: string): PackageManager {
+function detectPackageManager(dir: string): PackageManager {
   if (existsSync(join(dir, "pnpm-lock.yaml"))) return "pnpm";
   if (existsSync(join(dir, "yarn.lock"))) return "yarn";
   if (existsSync(join(dir, "bun.lockb")) || existsSync(join(dir, "bun.lock"))) return "bun";
