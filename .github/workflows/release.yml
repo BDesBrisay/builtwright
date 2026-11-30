@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,9 +23,14 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run verify
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - run: gh release create "$GITHUB_REF_NAME" --generate-notes
+      - name: Pack the CLI and publish the GitHub release
+        run: |
+          archive=$(npm pack --ignore-scripts --silent)
+          gh release create "$GITHUB_REF_NAME" "$archive" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Publish to npm when a registry token is configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        if: env.HAS_NPM_TOKEN == 'true'
+        run: npm publish *.tgz --provenance --access public

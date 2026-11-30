@@ -1,4 +1,6 @@
-# proofwright
+# Proofwright
+
+[Project website](https://bdesbrisay.github.io/proofwright/) · [Release downloads](https://github.com/BDesBrisay/proofwright/releases) · [Contributing](CONTRIBUTING.md)
 
 **The verification layer for AI-written code.** Every change proves itself end to end in a real browser, and your product's source of truth stays up to date with it.
 
@@ -21,7 +23,10 @@ flows/
 
 ## Quick start
 
+From a web app with a `package.json`, install the built CLI from the GitHub release and its Playwright peer. Use Node 20.19 or later.
+
 ```bash
+npm install -D https://github.com/BDesBrisay/proofwright/releases/download/v0.1.0/proofwright-0.1.0.tgz @playwright/test
 npx proofwright init
 ```
 

@@ -60,9 +60,9 @@
     "@playwright/test": "~1.56.0",
     "@types/node": "^22.0.0",
     "typescript": "~5.9.0",
-    "vitest": "^5.1.0"
+    "vitest": "^4.1.12"
   },
-  "homepage": "https://github.com/BDesBrisay/proofwright#readme",
+  "homepage": "https://bdesbrisay.github.io/proofwright/",
   "bugs": {
     "url": "https://github.com/BDesBrisay/proofwright/issues"
   }
