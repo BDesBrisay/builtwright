@@ -8,8 +8,8 @@
       name="description"
       content="Give every change a browser test you can read. Proofwright turns Playwright flows into a living product spec, screenshots and pull request evidence."
     >
-    <meta name="theme-color" content="#f7f8f2">
-    <meta property="og:title" content="Proofwright — Prove it in the browser.">
+    <meta name="theme-color" content="#faf9f3">
+    <meta property="og:title" content="Proofwright — Your agent built it. Prove it works.">
     <meta
       property="og:description"
       content="Playwright flow trees, a living product spec and browser evidence for AI-written web apps."
@@ -22,168 +22,104 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header>
-      <div class="wrap bar">
-        <a class="brand" href="./"><img src="mark.svg" alt="" width="36" height="36">Proofwright</a>
-        <nav aria-label="Main">
-          <a href="#evidence">Evidence</a><a href="#install">Install</a
-          ><a class="source" href="https://github.com/BDesBrisay/proofwright">GitHub</a>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./"><img src="mark.svg" width="30" height="30" alt="">Proofwright</a>
+        <nav aria-label="Project">
+          <a href="https://github.com/BDesBrisay/proofwright#readme">Docs</a
+          ><a href="https://github.com/BDesBrisay/proofwright">GitHub</a>
         </nav>
-      </div>
-    </header>
-    <main id="main">
-      <section class="wrap hero">
-        <div class="lead">
-          <p class="kicker"><span class="flag"></span> Open-source developer tool</p>
-          <h1>Prove it in<br>the <em>browser.</em></h1>
-          <p class="intro">
-            Give AI-written changes a test you can read. Proofwright runs user journeys in Playwright and
-            brings the checks, screenshots and failures into your pull request.
-          </p>
-          <div class="actions">
-            <a class="button primary" href="#install">Get started</a
-            ><a class="secondary" href="#evidence">Inspect the evidence</a>
-          </div>
-        </div>
-        <div class="inspector">
-          <div class="ins-head"><strong>Flow inspector</strong><span class="mono">todo fixture</span></div>
-          <div class="blueprint">
-            <div class="tree">
-              <div class="tn root"><b class="node">✓</b><span>Open a list</span></div>
-              <div class="stem"></div>
-              <div class="tn middle"><b class="node">✓</b><span>Add a todo</span></div>
-              <div class="fork"><i></i><i></i></div>
-              <div class="twins">
-                <div class="tn"><b class="node">✓</b><span>Complete</span></div>
-                <div class="tn"><b class="node">✓</b><span>Clear</span></div>
-              </div>
-            </div>
-          </div>
-          <div class="ins-foot">
-            <span class="small-mono">FLOW TREE</span><span>Each test replays its parent steps.</span>
-          </div>
-        </div>
-      </section>
-      <section class="evidence" id="evidence">
-        <div class="wrap">
-          <p class="kicker"><span class="flag"></span> From the self-test</p>
-          <div class="section-top">
-            <h2>One check.<br><em>Two outcomes.</em></h2>
-            <p>
-              The fixture adds “Write the release notes” to a list. See what Proofwright captures when a
-              one-line change doubles the count.
+      </header>
+      <main id="main">
+        <div class="hero">
+          <div class="pitch">
+            <p class="eyebrow"><span class="bars" aria-hidden="true"></span>Open-source browser testing</p>
+            <h1>Your agent built it.<br><em>Prove it works.</em></h1>
+            <p class="intro">
+              Test AI-written changes in a real browser. Proofwright replays the clicks and puts the failing
+              check and its screenshot in your pull request.
             </p>
-          </div>
-          <div class="report">
-            <div class="report-controls">
-              <span class="small-mono">CAPTURED RUN</span>
-              <fieldset class="switch" aria-label="Choose a captured run">
-                <button type="button" data-run="passing" aria-pressed="true">Passing</button
-                ><button type="button" data-run="regression" aria-pressed="false">Regression</button>
-              </fieldset>
-            </div>
-            <div class="report-body">
-              <div class="report-info" aria-live="polite">
-                <div class="path">todos / add <span>· work</span></div>
-                <h3>The counter shows 1 item left</h3>
-                <div class="result" id="verdict">✓ Passed</div>
-                <dl>
-                  <div>
-                    <dt>Expected</dt>
-                    <dd>1 item left</dd>
-                  </div>
-                  <div>
-                    <dt>Received</dt>
-                    <dd id="actual">1 item left</dd>
-                  </div>
-                </dl>
-                <a
-                  class="textlink"
-                  href="https://github.com/BDesBrisay/proofwright/blob/main/selftest/fixture/flows/todos/add.flow.ts"
-                  >Read the flow source</a
-                >
-              </div>
-              <figure>
-                <a id="capture-link" href="assets/passing.png" aria-label="Open full-size browser capture"
-                  ><img
-                    id="capture"
-                    src="assets/passing-detail.png"
-                    alt="Todo fixture with Write the release notes and a count of 1 item left"
-                    width="524"
-                    height="255"
-                  ></a
-                >
-                <figcaption>Browser screenshot <span>Chromium</span></figcaption>
-              </figure>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="wrap spec">
-        <div>
-          <p class="kicker"><span class="flag"></span> Living product spec</p>
-          <h2>Review behavior<br><em>in the diff.</em></h2>
-          <p>
-            Give a check a plain-language name. Proofwright pulls it into the Behavior section of
-            <code>PRODUCT.md</code>, so a reviewer can see which promise changed alongside the code.
-          </p>
-          <p>
-            <code>proofwright check</code>
-            flags changes to covered app files when the branch has no flow update.
-          </p>
-        </div>
-        <article class="specfile">
-          <div class="filehead"><span class="paper-icon" aria-hidden="true">▤</span> PRODUCT.md</div>
-          <div class="paper">
-            <span class="small-mono">GENERATED EXCERPT</span>
-            <h3>Add a todo</h3>
-            <p>Typing a todo and pressing Enter adds it to the list and counts it.</p>
-            <p class="from">Starts from <code>todos</code>.</p>
-            <ul>
-              <li>the todo appears in the list</li>
-              <li>the counter shows 1 item left</li>
-            </ul>
-          </div>
-        </article>
-      </section>
-      <section class="install" id="install">
-        <div class="wrap install-inner">
-          <div>
-            <p class="kicker"><span class="flag"></span> Quick start</p>
-            <h2>Run your<br><em>first flow.</em></h2>
-            <p>
-              From a web app with a <code>package.json</code> and Node 20.19 or later, install the release,
-              scaffold a flow and launch Chromium.
-            </p>
-            <a class="textlink" href="https://github.com/BDesBrisay/proofwright#quick-start"
-              >Full setup guide</a
+            <a class="cta" id="install" href="https://github.com/BDesBrisay/proofwright#quick-start"
+              ><span aria-hidden="true">›_</span>
+              Install Proofwright</a
             >
           </div>
-          <div class="terminal">
-            <div class="term-head">
-              <span>Shell</span><button id="copy" type="button">Copy commands</button>
+          <figure
+            class="demo"
+            id="evidence"
+            data-state="regression"
+            aria-label="Compare two captured browser runs"
+          >
+            <div class="art">
+              <div class="stack" aria-hidden="true">
+                <div class="sheet back"></div>
+                <div class="sheet mid"></div>
+                <div class="sheet front">
+                  <div class="windowbar"><i></i><i></i><i></i><span>todos / work</span></div>
+                  <div class="list">
+                    <strong>My list</strong><span class="task"><i></i>Write the release notes</span
+                    ><span class="counter" id="counter">2 items left</span>
+                  </div>
+                </div>
+              </div>
+              <div class="pin" aria-hidden="true"><i></i></div>
+              <div class="receipt" aria-live="polite">
+                <span class="receipt-label">Counter check</span><strong id="verdict">× Failed</strong
+                ><span id="comparison">Expected 1 · Got 2</span>
+              </div>
             </div>
-            <pre><code id="commands">npm install -D \
+            <figcaption>
+              <fieldset class="runs" aria-label="Choose a browser run">
+                <button type="button" data-run="passing" aria-pressed="false">Passing run</button
+                ><button type="button" data-run="regression" aria-pressed="true">Broken run</button>
+              </fieldset>
+              <a id="capture-link" href="assets/regression.png">View capture</a>
+            </figcaption>
+          </figure>
+        </div>
+        <section class="details" aria-label="How Proofwright works">
+          <section>
+            <h2>Reuse a flow</h2>
+            <p>Start a Playwright flow where its parent ends.</p>
+          </section>
+          <section>
+            <h2>Catch untested edits</h2>
+            <p>Flag app changes that ship without a flow update.</p>
+          </section>
+          <section>
+            <h2>Review the spec</h2>
+            <p>See behavior changes in the <code>PRODUCT.md</code> diff.</p>
+          </section>
+        </section>
+      </main>
+      <footer>
+        <a href="https://github.com/BDesBrisay/proofwright/blob/main/LICENSE">MIT License</a>
+        <div>
+          <a href="https://github.com/BDesBrisay/proofwright/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a
+            id="feedback"
+            href="https://github.com/BDesBrisay/proofwright/issues/new?title=%5BVibe%20feedback%5D%20Proofwright&amp;body=%3C%21--%20vibe-feedback%3Aproofwright%20--%3E%0A%0AWhat%20did%20you%20try%2C%20and%20what%20happened%3F"
+            >Feedback</a
+          >
+        </div>
+      </footer>
+    </div>
+    <dialog aria-labelledby="setup-heading">
+      <form method="dialog">
+        <button type="submit" class="close" aria-label="Close install instructions">×</button>
+      </form>
+      <h2 id="setup-heading">Install Proofwright</h2>
+      <p>Run these commands in your web app’s folder using Node 20.19 or later.</p>
+      <pre><code id="commands">npm install -D \
   https://github.com/BDesBrisay/proofwright/releases/download/v0.1.0/proofwright-0.1.0.tgz \
   @playwright/test
 npx proofwright init
 npx proofwright run</code></pre>
-            <span class="sr" id="copy-status" role="status"></span>
-          </div>
-        </div>
-      </section>
-    </main>
-    <footer class="wrap">
-      <a class="brand" href="./"><img src="mark.svg" alt="" width="30" height="30">Proofwright</a>
-      <div>
-        <a href="https://github.com/BDesBrisay/proofwright/blob/main/LICENSE">MIT License</a
-        ><a href="https://github.com/BDesBrisay/proofwright/blob/main/CONTRIBUTING.md">Contribute</a
-        ><a
-          id="feedback"
-          href="https://github.com/BDesBrisay/proofwright/issues/new?title=%5BVibe%20feedback%5D%20Proofwright&amp;body=%3C%21--%20vibe-feedback%3Aproofwright%20--%3E%0A%0AWhat%20did%20you%20try%2C%20and%20what%20happened%3F"
-          >Give feedback</a
-        >
+      <div class="dialog-actions">
+        <button type="button" class="cta" id="copy">Copy commands</button
+        ><a href="https://github.com/BDesBrisay/proofwright#quick-start">Setup guide</a>
       </div>
-    </footer>
+      <span id="copy-status" role="status"></span>
+    </dialog>
   </body>
 </html>

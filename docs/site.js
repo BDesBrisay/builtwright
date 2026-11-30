@@ -1,33 +1,37 @@
-const outcomes = {
-  passing: { verdict: "✓ Passed", received: "1 item left", filename: "passing" },
-  regression: { verdict: "× Failed", received: "2 items left", filename: "regression" },
-};
-
-for (const button of document.querySelectorAll("[data-run]")) {
+const demo = document.querySelector(".demo");
+for (const button of demo.querySelectorAll("[data-run]")) {
   button.addEventListener("click", () => {
-    const result = outcomes[button.dataset.run];
-    for (const option of document.querySelectorAll("[data-run]")) {
+    const state = button.dataset.run;
+    const passed = state === "passing";
+    demo.dataset.state = state;
+    for (const option of demo.querySelectorAll("[data-run]")) {
       option.setAttribute("aria-pressed", String(option === button));
     }
-    const verdict = document.querySelector("#verdict");
-    verdict.textContent = result.verdict;
-    verdict.classList.toggle("failed", button.dataset.run === "regression");
-    document.querySelector("#actual").textContent = result.received;
-    const path = `assets/${result.filename}.png`;
-    const capture = document.querySelector("#capture");
-    capture.src = `assets/${result.filename}-detail.png`;
-    capture.alt = `Todo fixture with Write the release notes and a count of ${result.received}`;
-    document.querySelector("#capture-link").href = path;
+    document.querySelector("#counter").textContent = passed ? "1 item left" : "2 items left";
+    document.querySelector("#verdict").textContent = passed ? "✓ Passed" : "× Failed";
+    document.querySelector("#comparison").textContent = passed ? "Expected 1 · Got 1" : "Expected 1 · Got 2";
+    document.querySelector("#capture-link").href = `assets/${state}.png`;
   });
 }
 
+const dialog = document.querySelector("dialog");
 const copy = document.querySelector("#copy");
+function openInstall() {
+  copy.textContent = "Copy commands";
+  document.querySelector("#copy-status").textContent = "";
+  dialog.showModal();
+}
+document.querySelector("#install").addEventListener("click", (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openInstall();
+});
+if (location.hash === "#install") openInstall();
 copy.addEventListener("click", async () => {
   const commands = document.querySelector("#commands");
   try {
     await navigator.clipboard.writeText(commands.textContent);
     copy.textContent = "Copied";
-    document.querySelector("#copy-status").textContent = "Commands copied to clipboard.";
   } catch {
     const range = document.createRange();
     range.selectNodeContents(commands);
