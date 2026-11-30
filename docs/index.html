@@ -45,36 +45,55 @@
             >
           </div>
           <figure
-            class="demo"
             id="evidence"
+            class="demo"
             data-state="regression"
-            aria-label="Compare two captured browser runs"
+            data-step="checked"
+            aria-label="Replay of the nested todo flow"
           >
             <div class="art">
-              <div class="stack" aria-hidden="true">
-                <div class="sheet back"></div>
-                <div class="sheet mid"></div>
-                <div class="sheet front">
-                  <div class="windowbar"><i></i><i></i><i></i><span>todos / work</span></div>
-                  <div class="list">
-                    <strong>My list</strong><span class="task"><i></i>Write the release notes</span
-                    ><span class="counter" id="counter">2 items left</span>
-                  </div>
+              <div class="browser-sheet">
+                <div class="windowbar">
+                  <span class="lights" aria-hidden="true">● ● ●</span><strong>Work list</strong>
                 </div>
+                <div class="row-slot">
+                  <div class="entry" aria-hidden="true">
+                    <span class="placeholder">New todo</span><span class="typed">Write the release notes</span
+                    ><kbd>↵</kbd>
+                  </div>
+                  <div class="todo"><i aria-hidden="true"></i>Write the release notes</div>
+                </div>
+                <span class="counter" id="counter">2 items left</span>
               </div>
-              <div class="pin" aria-hidden="true"><i></i></div>
-              <div class="receipt" aria-live="polite">
-                <span class="receipt-label">Counter check</span><strong id="verdict">× Failed</strong
-                ><span id="comparison">Expected 1 · Got 2</span>
+              <div class="spec-sheet">
+                <div class="spec-head"><span>PRODUCT.md</span><span>Behavior</span></div>
+                <ol class="tree">
+                  <li>
+                    <span class="node root">Open a todo list</span>
+                    <ol>
+                      <li>
+                        <span class="node child">Add a todo</span>
+                        <ol>
+                          <li><span class="node assertion">the counter shows 1 item left</span></li>
+                        </ol>
+                      </li>
+                    </ol>
+                  </li>
+                </ol>
+                <div class="verdict">
+                  <strong id="verdict">× Failed</strong><span id="comparison">Expected 1 · Got 2</span>
+                </div>
               </div>
             </div>
             <figcaption>
               <fieldset class="runs" aria-label="Choose a browser run">
-                <button type="button" data-run="passing" aria-pressed="false">Passing run</button
-                ><button type="button" data-run="regression" aria-pressed="true">Broken run</button>
+                <button type="button" data-run="regression" aria-pressed="true">Broken run</button>
+                <button type="button" data-run="passing" aria-pressed="false">Passing run</button>
               </fieldset>
-              <a id="capture-link" href="assets/regression.png">View capture</a>
+              <button class="replay" type="button" hidden>Replay</button>
+              <a id="capture-link" href="assets/regression.png">Capture</a>
             </figcaption>
+            <span class="sr" role="status" id="demo-status"></span>
           </figure>
         </div>
         <section class="details" aria-label="How Proofwright works">

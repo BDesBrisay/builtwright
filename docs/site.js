@@ -1,18 +1,74 @@
 const demo = document.querySelector(".demo");
+const replay = demo.querySelector(".replay");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let timer;
+
+function showStep(step) {
+  const passed = demo.dataset.state === "passing";
+  const hasTodo = step === "added" || step === "checked";
+  demo.dataset.step = step;
+  document.querySelector("#counter").textContent = hasTodo
+    ? passed
+      ? "1 item left"
+      : "2 items left"
+    : "0 items left";
+  const verdict = document.querySelector("#verdict");
+  const comparison = document.querySelector("#comparison");
+  verdict.textContent = "Proofwright";
+  comparison.textContent = "Following flow…";
+  if (step === "added") comparison.textContent = "Checking count…";
+  if (step === "checked") {
+    verdict.textContent = passed ? "✓ Passed" : "× Failed";
+    comparison.textContent = passed ? "Expected 1 · Got 1" : "Expected 1 · Got 2";
+    document.querySelector("#demo-status").textContent = passed
+      ? "Proofwright passed the todos/add check. One todo, one item left."
+      : "Proofwright caught the todos/add regression. One todo, but the counter shows two.";
+  }
+}
+
+function playFlow() {
+  clearTimeout(timer);
+  document.querySelector("#demo-status").textContent = "";
+  const steps = ["open", "typing", "added", "checked"];
+  const durations = [650, 1100, 1150];
+  function advance(index) {
+    showStep(steps[index]);
+    if (index < durations.length) timer = setTimeout(() => advance(index + 1), durations[index]);
+  }
+  advance(0);
+}
+
+// Start the first replay when the illustration enters view, including on phones.
+const observer = new IntersectionObserver(
+  ([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    if (!reducedMotion.matches) playFlow();
+  },
+  { threshold: 0.45 },
+);
+observer.observe(demo);
+replay.hidden = false;
+replay.addEventListener("click", () => {
+  observer.disconnect();
+  playFlow();
+});
 for (const button of demo.querySelectorAll("[data-run]")) {
   button.addEventListener("click", () => {
-    const state = button.dataset.run;
-    const passed = state === "passing";
-    demo.dataset.state = state;
+    observer.disconnect();
+    demo.dataset.state = button.dataset.run;
     for (const option of demo.querySelectorAll("[data-run]")) {
       option.setAttribute("aria-pressed", String(option === button));
     }
-    document.querySelector("#counter").textContent = passed ? "1 item left" : "2 items left";
-    document.querySelector("#verdict").textContent = passed ? "✓ Passed" : "× Failed";
-    document.querySelector("#comparison").textContent = passed ? "Expected 1 · Got 1" : "Expected 1 · Got 2";
-    document.querySelector("#capture-link").href = `assets/${state}.png`;
+    document.querySelector("#capture-link").href = `assets/${button.dataset.run}.png`;
+    playFlow();
   });
 }
+reducedMotion.addEventListener("change", () => {
+  if (!reducedMotion.matches) return;
+  clearTimeout(timer);
+  showStep("checked");
+});
 
 const dialog = document.querySelector("dialog");
 const copy = document.querySelector("#copy");
