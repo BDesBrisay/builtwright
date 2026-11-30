@@ -15,14 +15,14 @@ function showStep(step) {
   const verdict = document.querySelector("#verdict");
   const comparison = document.querySelector("#comparison");
   verdict.textContent = "Proofwright";
-  comparison.textContent = "Following flow…";
+  comparison.textContent = step === "typing" ? "Adding one todo…" : "Opening list…";
   if (step === "added") comparison.textContent = "Checking count…";
   if (step === "checked") {
     verdict.textContent = passed ? "✓ Passed" : "× Failed";
     comparison.textContent = passed ? "Expected 1 · Got 1" : "Expected 1 · Got 2";
     document.querySelector("#demo-status").textContent = passed
-      ? "Proofwright passed the todos/add check. One todo, one item left."
-      : "Proofwright caught the todos/add regression. One todo, but the counter shows two.";
+      ? "Check passed. After one todo was added, the counter showed one item left."
+      : "Check failed. After one todo was added, the counter showed two items left.";
   }
 }
 

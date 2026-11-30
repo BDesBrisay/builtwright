@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><title>Proofwright</title><rect width="48" height="48" rx="11" fill="#222fda"/><path d="M10 15h6l5 17 6-19h6l-2 7h7l-3 5h-6l-3 9h-9z" fill="#dcff91"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Proofwright</title>
+  <path fill="#493bd0" d="M5 8a4 4 0 0 1 4-4h21l12 12v7a12 12 0 0 1-12 12H19L5 46z"/>
+  <path fill="#9589ff" d="M30 4v9a3 3 0 0 0 3 3h9z"/>
+  <path fill="none" stroke="#fffdf7" stroke-width="4.8" stroke-linecap="square" stroke-linejoin="miter" d="m13.5 20.5 6.5 6.5 10-10"/>
+</svg>

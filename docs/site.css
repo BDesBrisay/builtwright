@@ -8,7 +8,7 @@
   --bg: #faf9f3;
   --ink: #1b251e;
   --muted: #4f5a50;
-  --blue: #303bd1;
+  --blue: #493bd0;
   --line: #ced2c5;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font:
@@ -613,5 +613,5 @@ dialog pre {
   width: 14px;
   height: 14px;
   flex: none;
-  background: url(mark.svg) center / contain no-repeat;
+  background: url("mark.svg?v=2") center / contain no-repeat;
 }

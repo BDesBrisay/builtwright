@@ -3,20 +3,20 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Proofwright — Browser evidence for AI-written code</title>
+    <title>Proofwright — Browser tests for AI-written code</title>
     <meta
       name="description"
-      content="Give every change a browser test you can read. Proofwright turns Playwright flows into a living product spec, screenshots and pull request evidence."
+      content="Run user journeys in Playwright, see failed checks and screenshots in pull requests, and keep your product spec in sync with your tests."
     >
     <meta name="theme-color" content="#faf9f3">
-    <meta property="og:title" content="Proofwright — Your agent built it. Prove it works.">
+    <meta property="og:title" content="Proofwright — One todo. Two items left?">
     <meta
       property="og:description"
-      content="Playwright flow trees, a living product spec and browser evidence for AI-written web apps."
+      content="Catch broken user journeys before you merge. See the failed browser check, the screenshot and the product behavior it tests."
     >
     <meta property="og:type" content="website">
     <link rel="canonical" href="https://bdesbrisay.github.io/proofwright/">
-    <link rel="icon" href="mark.svg" type="image/svg+xml">
+    <link rel="icon" href="mark.svg?v=2" type="image/svg+xml">
     <link rel="stylesheet" href="site.css">
     <script src="site.js" defer></script>
   </head>
@@ -24,7 +24,7 @@
     <a class="skip" href="#main">Skip to content</a>
     <div class="wrap">
       <header>
-        <a class="brand" href="./"><img src="mark.svg" width="30" height="30" alt="">Proofwright</a>
+        <a class="brand" href="./"><img src="mark.svg?v=2" width="35" height="35" alt="">Proofwright</a>
         <nav aria-label="Project">
           <a href="https://github.com/BDesBrisay/proofwright#readme">Docs</a
           ><a href="https://github.com/BDesBrisay/proofwright">GitHub</a>
@@ -33,11 +33,13 @@
       <main id="main">
         <div class="hero">
           <div class="pitch">
-            <p class="eyebrow"><span class="bars" aria-hidden="true"></span>Open-source browser testing</p>
-            <h1>Your agent built it.<br><em>Prove it works.</em></h1>
+            <p class="eyebrow">
+              <span class="bars" aria-hidden="true"></span>Playwright tests for AI-written code
+            </p>
+            <h1>One todo.<br><em>Two items left?</em></h1>
             <p class="intro">
-              Test AI-written changes in a real browser. Proofwright replays the clicks and puts the failing
-              check and its screenshot in your pull request.
+              Proofwright runs user journeys in a real browser before you merge. If a step breaks, your pull
+              request names the failed check and links to a screenshot of what the user saw.
             </p>
             <a class="cta" id="install" href="https://github.com/BDesBrisay/proofwright#quick-start"
               ><span aria-hidden="true">›_</span>
@@ -49,12 +51,12 @@
             class="demo"
             data-state="regression"
             data-step="checked"
-            aria-label="Replay of the nested todo flow"
+            aria-label="Browser test for adding one todo and checking the count"
           >
             <div class="art">
               <div class="browser-sheet">
                 <div class="windowbar">
-                  <span class="lights" aria-hidden="true">● ● ●</span><strong>Work list</strong>
+                  <span class="lights" aria-hidden="true">● ● ●</span><strong>Work todos</strong>
                 </div>
                 <div class="row-slot">
                   <div class="entry" aria-hidden="true">
@@ -86,28 +88,31 @@
               </div>
             </div>
             <figcaption>
-              <fieldset class="runs" aria-label="Choose a browser run">
-                <button type="button" data-run="regression" aria-pressed="true">Broken run</button>
+              <fieldset class="runs" aria-label="Compare test results">
+                <button type="button" data-run="regression" aria-pressed="true">Failing run</button>
                 <button type="button" data-run="passing" aria-pressed="false">Passing run</button>
               </fieldset>
               <button class="replay" type="button" hidden>Replay</button>
-              <a id="capture-link" href="assets/regression.png">Capture</a>
+              <a id="capture-link" href="assets/regression.png">Screenshot</a>
             </figcaption>
             <span class="sr" role="status" id="demo-status"></span>
           </figure>
         </div>
         <section class="details" aria-label="How Proofwright works">
           <section>
-            <h2>Reuse a flow</h2>
-            <p>Start a Playwright flow where its parent ends.</p>
+            <h2>Build on a parent test</h2>
+            <p>The test for completing a todo first replays the steps that added it.</p>
           </section>
           <section>
-            <h2>Catch untested edits</h2>
-            <p>Flag app changes that ship without a flow update.</p>
+            <h2>Flag missing flow updates</h2>
+            <p>CI flags changes to covered app files when the branch has no flow update.</p>
           </section>
           <section>
-            <h2>Review the spec</h2>
-            <p>See behavior changes in the <code>PRODUCT.md</code> diff.</p>
+            <h2>Keep the spec in sync</h2>
+            <p>
+              Named checks become the Behavior section of <code>PRODUCT.md</code>. Review the diff alongside
+              the code.
+            </p>
           </section>
         </section>
       </main>
@@ -118,7 +123,7 @@
           ><a
             id="feedback"
             href="https://github.com/BDesBrisay/proofwright/issues/new?title=%5BVibe%20feedback%5D%20Proofwright&amp;body=%3C%21--%20vibe-feedback%3Aproofwright%20--%3E%0A%0AWhat%20did%20you%20try%2C%20and%20what%20happened%3F"
-            >Feedback</a
+            >Give feedback</a
           >
         </div>
       </footer>
@@ -127,8 +132,11 @@
       <form method="dialog">
         <button type="submit" class="close" aria-label="Close install instructions">×</button>
       </form>
-      <h2 id="setup-heading">Install Proofwright</h2>
-      <p>Run these commands in your web app’s folder using Node 20.19 or later.</p>
+      <h2 id="setup-heading">Run your first flow</h2>
+      <p>
+        From the folder with your app’s <code>package.json</code>, install Proofwright and run its starter
+        test. Requires Node 20.19 or later.
+      </p>
       <pre><code id="commands">npm install -D \
   https://github.com/BDesBrisay/proofwright/releases/download/v0.1.0/proofwright-0.1.0.tgz \
   @playwright/test
