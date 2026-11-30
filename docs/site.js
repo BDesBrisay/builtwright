@@ -70,19 +70,7 @@ reducedMotion.addEventListener("change", () => {
   showStep("checked");
 });
 
-const dialog = document.querySelector("dialog");
 const copy = document.querySelector("#copy");
-function openInstall() {
-  copy.textContent = "Copy commands";
-  document.querySelector("#copy-status").textContent = "";
-  dialog.showModal();
-}
-document.querySelector("#install").addEventListener("click", (event) => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  openInstall();
-});
-if (location.hash === "#install") openInstall();
 copy.addEventListener("click", async () => {
   const commands = document.querySelector("#commands");
   try {
