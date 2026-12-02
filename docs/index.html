@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Proofwright — Build fast with AI. Catch bugs early.</title>
+    <title>Proofwright — Browser tests for AI-written code</title>
     <meta
       name="description"
-      content="Run browser tests before merging AI-written changes. Give every new agent session the same product guide, backed by those checks."
+      content="Give your coding agents a shared product spec, end-to-end Playwright tests, and GitHub Actions checks on every pull request."
     >
     <meta name="theme-color" content="#faf9f3">
-    <meta property="og:title" content="Proofwright — Build fast with AI. Catch bugs early.">
+    <meta property="og:title" content="Proofwright — Browser tests for AI-written code">
     <meta
       property="og:description"
-      content="Run browser tests before merging AI-written changes. Give every new agent session the same product guide, backed by those checks."
+      content="Give your coding agents a shared product spec, end-to-end Playwright tests, and GitHub Actions checks on every pull request."
     >
     <meta property="og:type" content="website">
     <link rel="canonical" href="https://bdesbrisay.github.io/proofwright/">
@@ -33,112 +33,73 @@
       <main id="main">
         <div class="hero">
           <div class="pitch">
-            <p class="eyebrow"><span class="bars" aria-hidden="true"></span>Open-source Playwright testing</p>
-            <h1>Build fast with AI.<br><em>Catch bugs early.</em></h1>
+            <h1>Browser tests for<br><em>AI-written code.</em></h1>
             <p class="intro">
-              Proofwright runs end-to-end browser tests before you merge. The same checks feed a product guide
-              every new agent session can pick up.
+              Proofwright gives your coding agents one product spec to follow, Playwright tests to verify
+              their changes, and GitHub Actions checks before you merge.
             </p>
-            <a
-              class="cta"
-              id="install"
-              data-install
-              aria-haspopup="dialog"
-              href="https://github.com/BDesBrisay/proofwright#quick-start"
-              ><span aria-hidden="true">›_</span>
-              Install Proofwright</a
-            >
-          </div>
-          <figure
-            id="evidence"
-            class="demo"
-            data-state="regression"
-            data-step="checked"
-            aria-label="Browser test for adding one todo and checking the count"
-          >
-            <div class="art">
-              <div class="run-sheet">
-                <div class="run-head">
-                  <span><img src="mark.svg?v=2" alt="" width="19" height="19"> Browser test</span>
-                  <code>todos/add</code>
-                </div>
-                <div class="run-body">
-                  <div class="browser-sheet">
-                    <div class="windowbar">
-                      <span class="lights" aria-hidden="true">● ● ●</span><strong>Work todos</strong>
-                    </div>
-                    <div class="row-slot">
-                      <div class="entry" aria-hidden="true">
-                        <span class="placeholder">New todo</span
-                        ><span class="typed">Write the release notes</span><kbd>↵</kbd>
-                      </div>
-                      <div class="todo"><i aria-hidden="true"></i>Write the release notes</div>
-                    </div>
-                    <span class="counter" id="counter">2 items left</span>
-                  </div>
-                  <div>
-                    <ol class="tree">
-                      <li>
-                        <span class="node root">Open todo list</span>
-                        <ol>
-                          <li>
-                            <span class="node child">Add one todo</span>
-                            <ol>
-                              <li><span class="node assertion">Check the count</span></li>
-                            </ol>
-                          </li>
-                        </ol>
-                      </li>
-                    </ol>
-                  </div>
-                </div>
-                <div class="verdict">
-                  <strong id="verdict">× Check failed</strong><span id="comparison">Expected 1 · Got 2</span>
-                </div>
+            <div class="install" id="install">
+              <div class="command">
+                <code id="install-command">npm install -D proofwright</code>
+                <button type="button" id="copy-command" aria-label="Copy install command" hidden>Copy</button>
               </div>
-              <div class="spec-sheet">
-                <div class="spec-head"><code>PRODUCT.md</code><span>Read by the next agent</span></div>
-                <p><strong>Todo app</strong> · Sign in and manage lists.</p>
-                <p class="product-check"><span>From the test</span> The counter shows 1 item left.</p>
-              </div>
+              <p class="install-note">
+                npm release pending.
+                <a href="https://github.com/BDesBrisay/proofwright#quick-start">Install from GitHub today</a>.
+              </p>
+              <p id="copy-status" class="sr" role="status"></p>
             </div>
-            <figcaption>
-              <fieldset class="runs" aria-label="Compare test results">
-                <button type="button" data-run="regression" aria-pressed="true">Failing run</button>
-                <button type="button" data-run="passing" aria-pressed="false">Passing run</button>
-              </fieldset>
-              <button class="replay" type="button" hidden>Replay</button>
-              <a id="capture-link" href="assets/regression.png">Screenshot</a>
-            </figcaption>
-            <span class="sr" role="status" id="demo-status"></span>
+          </div>
+          <figure class="example" id="evidence">
+            <figcaption><span>Example browser test</span><code>todos/add</code></figcaption>
+            <div class="example-body">
+              <p class="example-action">
+                <strong>Add one todo</strong
+                ><span class="todo"><i aria-hidden="true"></i>Write the release notes</span>
+              </p>
+              <dl class="example-result">
+                <div>
+                  <dt>Expected in <code>PRODUCT.md</code></dt>
+                  <dd>1 item left</dd>
+                </div>
+                <div>
+                  <dt>Browser showed</dt>
+                  <dd>2 items left</dd>
+                </div>
+              </dl>
+              <p class="example-verdict"><span aria-hidden="true">×</span> Pull request check failed</p>
+            </div>
           </figure>
         </div>
-        <section class="details" aria-label="How Proofwright works">
-          <section>
-            <h2>Catch regressions</h2>
-            <p>Run reusable Playwright flows as your agents change the app.</p>
-          </section>
-          <section>
-            <h2>See what broke</h2>
-            <p>See the failed check and a screenshot in your pull request.</p>
-          </section>
-          <section>
-            <h2>Keep agents on track</h2>
-            <p>
-              Start each new chat with one <code>PRODUCT.md</code> for the app overview, setup, and tested
-              behavior.
-            </p>
-          </section>
+        <section class="steps" aria-label="What Proofwright adds to your repo">
+          <ol class="details">
+            <li>
+              <span class="step-number" aria-hidden="true">1</span>
+              <div>
+                <h2>Write the product spec</h2>
+                <p>Give each new agent the same setup and behavior guide in <code>PRODUCT.md</code>.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">2</span>
+              <div>
+                <h2>Add tests as you build</h2>
+                <p>Agents write Playwright flows. Named checks update the spec’s Behavior section.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">3</span>
+              <div>
+                <h2>Verify every pull request</h2>
+                <p>GitHub Actions runs your tests and posts failures with links to screenshots and traces.</p>
+              </div>
+            </li>
+          </ol>
         </section>
         <section class="try-it" aria-labelledby="try-heading">
-          <h2 id="try-heading">Test your <em>next AI change.</em></h2>
-          <a
-            class="cta"
-            data-install
-            aria-haspopup="dialog"
-            href="https://github.com/BDesBrisay/proofwright#quick-start"
-            ><span aria-hidden="true">›_</span>
-            Install Proofwright</a
+          <h2 id="try-heading">Test your <em>first user flow.</em></h2>
+          <a class="setup-link" href="https://github.com/BDesBrisay/proofwright#quick-start"
+            >Open the setup guide</a
           >
         </section>
       </main>
@@ -154,25 +115,5 @@
         </div>
       </footer>
     </div>
-    <dialog aria-labelledby="setup-heading">
-      <form method="dialog">
-        <button type="submit" class="close" aria-label="Close install instructions">×</button>
-      </form>
-      <h2 id="setup-heading">Run your first flow</h2>
-      <p>
-        From the folder with your app’s <code>package.json</code>, install Proofwright and run its starter
-        test. Requires Node 20.19 or later.
-      </p>
-      <pre><code id="commands">npm install -D \
-  https://github.com/BDesBrisay/proofwright/releases/download/v0.1.0/proofwright-0.1.0.tgz \
-  @playwright/test
-npx proofwright init
-npx proofwright run</code></pre>
-      <div class="dialog-actions">
-        <button type="button" class="cta" id="copy">Copy commands</button
-        ><a href="https://github.com/BDesBrisay/proofwright#quick-start">Setup guide</a>
-      </div>
-      <span id="copy-status" role="status"></span>
-    </dialog>
   </body>
 </html>
