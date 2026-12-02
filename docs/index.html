@@ -51,53 +51,63 @@
             </div>
           </div>
           <figure class="example" id="evidence">
-            <figcaption><span>Example browser test</span><code>todos/add</code></figcaption>
-            <div class="example-body">
-              <p class="example-action">
-                <strong>Add one todo</strong
-                ><span class="todo"><i aria-hidden="true"></i>Write the release notes</span>
-              </p>
-              <dl class="example-result">
-                <div>
-                  <dt>Expected in <code>PRODUCT.md</code></dt>
-                  <dd>1 item left</dd>
-                </div>
-                <div>
-                  <dt>Browser showed</dt>
-                  <dd>2 items left</dd>
-                </div>
+            <figcaption>Example <span>Todo app</span></figcaption>
+            <div class="flow-card">
+              <div class="card-title"><strong>Playwright flows</strong><span>Real browser</span></div>
+              <ul class="flow-tree">
+                <li>
+                  Open a todo list
+                  <ul>
+                    <li>
+                      Add a todo
+                      <ul>
+                        <li><strong>Complete a todo</strong></li>
+                      </ul>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+              <div class="flow-check">
+                <span><span aria-hidden="true">✓</span> Passed</span>
+                <span>the counter shows 0 items left</span>
+              </div>
+            </div>
+            <p class="spec-connection"><span aria-hidden="true">↓</span> Named checks update the spec</p>
+            <div class="spec-card">
+              <div class="card-title">
+                <strong><code>PRODUCT.md</code></strong><span>Read by each new agent</span>
+              </div>
+              <p>Track tasks and mark them complete.</p>
+              <dl class="spec-check">
+                <dt>Behavior</dt>
+                <dd>the counter shows 0 items left</dd>
               </dl>
-              <p class="example-verdict"><span aria-hidden="true">×</span> Pull request check failed</p>
             </div>
           </figure>
         </div>
-        <section class="steps" aria-label="What Proofwright adds to your repo">
-          <ol class="details">
-            <li>
-              <span class="step-number" aria-hidden="true">1</span>
-              <div>
-                <h2>Write the product spec</h2>
-                <p>Give each new agent the same setup and behavior guide in <code>PRODUCT.md</code>.</p>
-              </div>
-            </li>
-            <li>
-              <span class="step-number" aria-hidden="true">2</span>
-              <div>
-                <h2>Add tests as you build</h2>
-                <p>Agents write Playwright flows. Named checks update the spec’s Behavior section.</p>
-              </div>
-            </li>
-            <li>
-              <span class="step-number" aria-hidden="true">3</span>
-              <div>
-                <h2>Verify every pull request</h2>
-                <p>GitHub Actions runs your tests and posts failures with links to screenshots and traces.</p>
-              </div>
-            </li>
-          </ol>
+        <section class="features" aria-label="What Proofwright adds to your repo">
+          <div class="feature">
+            <h2>A product spec agents carry forward</h2>
+            <p>
+              Proofwright creates <code>PRODUCT.md</code>. Your agent fills in what the app does, why it
+              exists, and how to run it, then updates the file as you build. New sessions start with the same
+              brief.
+            </p>
+          </div>
+          <div class="feature">
+            <h2>Browser tests your agents build on</h2>
+            <p>
+              As features change, your agents add or update Playwright flows. Each child flow replays its
+              parent’s steps, so a test for completing a todo can start after adding one.
+            </p>
+          </div>
+          <p class="ci-note">
+            GitHub Actions runs the flows on pull requests and links to screenshots and traces when a check
+            fails.
+          </p>
         </section>
         <section class="try-it" aria-labelledby="try-heading">
-          <h2 id="try-heading">Test your <em>first user flow.</em></h2>
+          <h2 id="try-heading">Start with <em>one user flow.</em></h2>
           <a class="setup-link" href="https://github.com/BDesBrisay/proofwright#quick-start"
             >Open the setup guide</a
           >
