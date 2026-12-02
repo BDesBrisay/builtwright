@@ -28,6 +28,10 @@ a {
   color: inherit;
   text-underline-offset: 0.22em;
 }
+code {
+  font-family: var(--mono);
+  font-size: 0.91em;
+}
 button {
   font: inherit;
   cursor: pointer;
@@ -172,33 +176,52 @@ h1 em {
   --signal-ink: #365014;
 }
 .art {
-  position: relative;
-  isolation: isolate;
   display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: 9px 0 5px;
-  border-radius: 7px;
-  background: radial-gradient(#adbba4 0.85px, transparent 1px) center / 14px 14px;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: radial-gradient(#bbb3e1 0.9px, #efecfa 1px) center / 14px 14px;
 }
-.browser-sheet,
+.run-sheet,
 .spec-sheet {
-  position: relative;
-  background: #fffef9;
-  border: 1.5px solid #303777;
+  overflow: hidden;
+  border: 1px solid #c4bce3;
   border-radius: 8px;
+  background: #fffef9;
+  box-shadow: 0 3px 0 #ddd6f2;
+}
+.run-head,
+.run-head span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.run-head {
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  background: #282050;
+  color: #fffdf7;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.run-head code {
+  color: #e3dcff;
+}
+.run-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem;
 }
 .browser-sheet {
-  margin-left: 4%;
-  width: min(73%, 320px);
-  padding-bottom: 9px;
-  box-shadow:
-    -3px 4px 0 #b7bcf8,
-    -5px 7px 0 #373cb2;
-  transform: rotate(-2deg);
+  padding-bottom: 0.55rem;
+  border: 1px solid #c6bfdf;
+  border-radius: 6px;
+  min-width: 0;
 }
 .windowbar {
-  padding: 4px 12px;
+  padding: 4px 8px;
   gap: 0.55rem;
   background: #e6e7ff;
   border-radius: 6px 6px 0 0;
@@ -212,8 +235,8 @@ h1 em {
 }
 .row-slot {
   position: relative;
-  height: 32px;
-  margin: 7px 12px 4px;
+  height: 38px;
+  margin: 7px 8px 4px;
 }
 .entry,
 .todo {
@@ -257,6 +280,7 @@ h1 em {
   display: none;
 }
 .todo i {
+  flex-shrink: 0;
   width: 12px;
   height: 12px;
   border: 1px solid #72806c;
@@ -264,30 +288,15 @@ h1 em {
 }
 .counter {
   display: inline-block;
-  margin-left: 12px;
+  margin-left: 8px;
   padding: 1px 6px;
   background: #eceee5;
   border-radius: 3px;
   font-size: 0.8rem;
 }
 .spec-sheet {
-  justify-self: end;
-  margin-right: 3%;
-  width: min(83%, 330px);
-  padding: 0.45rem 0.8rem 0.5rem;
-  box-shadow: 3px 4px 0 #434b95;
-}
-.spec-sheet::before {
-  content: "";
-  position: absolute;
-  width: 18px;
-  height: 22px;
-  bottom: 100%;
-  left: 22%;
-  border-left: 2px dashed #747ab2;
-  border-top: 2px dashed #747ab2;
-  border-radius: 7px 0 0 0;
-  z-index: -1;
+  margin-left: clamp(0px, 2vw, 1.6rem);
+  padding: 0.6rem 0.8rem;
 }
 .spec-head,
 .verdict {
@@ -297,12 +306,29 @@ h1 em {
   gap: 0.35rem;
 }
 .spec-head {
-  font: 650 0.76rem / 1.4 var(--mono);
-  color: #303b83;
+  padding-bottom: 0.42rem;
+  border-bottom: 1px solid #e9e3f5;
+  color: #4a378e;
+  font-size: 0.87rem;
+  font-weight: 700;
 }
-.spec-head span:last-child {
-  color: #656f62;
-  font-weight: 400;
+.spec-head span {
+  color: var(--muted);
+  font-weight: 550;
+}
+.spec-sheet p {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+}
+.product-check span {
+  margin-right: 0.26rem;
+  padding: 1px 5px;
+  background: #eee9fb;
+  border-radius: 3px;
+  color: #4a378e;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .tree,
 .tree ol {
@@ -344,7 +370,8 @@ h1 em {
   color: #252f91;
 }
 .verdict {
-  padding: 0.29rem 0.4rem;
+  margin: 0 0.75rem 0.75rem;
+  padding: 0.35rem 0.5rem;
   background: #eceee7;
   border-radius: 4px;
   font-size: 0.78rem;
@@ -455,10 +482,6 @@ figcaption a {
   line-height: 1.44;
   margin: 0;
   max-width: 35ch;
-}
-code {
-  font-family: var(--mono);
-  font-size: 0.91em;
 }
 footer {
   padding: 1.05rem 0;
@@ -594,28 +617,18 @@ dialog pre {
   .demo figcaption {
     flex-wrap: wrap;
   }
-  .spec-sheet {
-    width: min(90%, 330px);
-  }
 }
 
 .demo[data-step="checked"] .counter {
   background: var(--signal);
   color: var(--signal-ink);
 }
-.verdict strong {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+@media (max-width: 865px) and (min-width: 631px), (max-width: 355px) {
+  .run-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
 }
-.verdict strong::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  flex: none;
-  background: url("mark.svg?v=2") center / contain no-repeat;
-}
-
 .try-it {
   display: flex;
   align-items: center;

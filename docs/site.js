@@ -18,7 +18,7 @@ function showStep(step) {
   comparison.textContent = step === "typing" ? "Adding one todo…" : "Opening list…";
   if (step === "added") comparison.textContent = "Checking count…";
   if (step === "checked") {
-    verdict.textContent = passed ? "✓ Passed" : "× Failed";
+    verdict.textContent = passed ? "✓ Check passed" : "× Check failed";
     comparison.textContent = passed ? "Expected 1 · Got 1" : "Expected 1 · Got 2";
     document.querySelector("#demo-status").textContent = passed
       ? "Check passed. After one todo was added, the counter showed one item left."

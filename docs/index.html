@@ -6,13 +6,13 @@
     <title>Proofwright — Catch bugs in AI-written code</title>
     <meta
       name="description"
-      content="Test your app’s key user flows in a real browser before you merge. See failed checks and screenshots in your pull requests."
+      content="Give your coding agent real browser tests. Proofwright catches broken flows before you merge and turns the checks into a product guide for the next agent."
     >
     <meta name="theme-color" content="#faf9f3">
     <meta property="og:title" content="Proofwright — Catch bugs in AI-written code">
     <meta
       property="og:description"
-      content="Test your app’s key user flows in a real browser before you merge. See failed checks and screenshots in your pull requests."
+      content="Give your coding agent real browser tests. Proofwright catches broken flows before you merge and turns the checks into a product guide for the next agent."
     >
     <meta property="og:type" content="website">
     <link rel="canonical" href="https://bdesbrisay.github.io/proofwright/">
@@ -33,13 +33,11 @@
       <main id="main">
         <div class="hero">
           <div class="pitch">
-            <p class="eyebrow">
-              <span class="bars" aria-hidden="true"></span>Open-source Playwright testing
-            </p>
+            <p class="eyebrow"><span class="bars" aria-hidden="true"></span>Open-source Playwright testing</p>
             <h1>Catch bugs in<br><em>AI-written code.</em></h1>
             <p class="intro">
-              Proofwright tests your app’s key user flows in a real browser before you merge. If a flow
-              breaks, your pull request shows the failed check and links to a screenshot of what the user saw.
+              Give your agent end-to-end browser tests. Proofwright catches broken flows before you merge and
+              turns those checks into a product guide the next agent can read.
             </p>
             <a
               class="cta"
@@ -59,37 +57,49 @@
             aria-label="Browser test for adding one todo and checking the count"
           >
             <div class="art">
-              <div class="browser-sheet">
-                <div class="windowbar">
-                  <span class="lights" aria-hidden="true">● ● ●</span><strong>Work todos</strong>
+              <div class="run-sheet">
+                <div class="run-head">
+                  <span><img src="mark.svg?v=2" alt="" width="19" height="19"> Browser test</span>
+                  <code>todos/add</code>
                 </div>
-                <div class="row-slot">
-                  <div class="entry" aria-hidden="true">
-                    <span class="placeholder">New todo</span><span class="typed">Write the release notes</span
-                    ><kbd>↵</kbd>
+                <div class="run-body">
+                  <div class="browser-sheet">
+                    <div class="windowbar">
+                      <span class="lights" aria-hidden="true">● ● ●</span><strong>Work todos</strong>
+                    </div>
+                    <div class="row-slot">
+                      <div class="entry" aria-hidden="true">
+                        <span class="placeholder">New todo</span
+                        ><span class="typed">Write the release notes</span><kbd>↵</kbd>
+                      </div>
+                      <div class="todo"><i aria-hidden="true"></i>Write the release notes</div>
+                    </div>
+                    <span class="counter" id="counter">2 items left</span>
                   </div>
-                  <div class="todo"><i aria-hidden="true"></i>Write the release notes</div>
-                </div>
-                <span class="counter" id="counter">2 items left</span>
-              </div>
-              <div class="spec-sheet">
-                <div class="spec-head"><span>PRODUCT.md</span><span>Behavior</span></div>
-                <ol class="tree">
-                  <li>
-                    <span class="node root">Open a todo list</span>
-                    <ol>
+                  <div>
+                    <ol class="tree">
                       <li>
-                        <span class="node child">Add a todo</span>
+                        <span class="node root">Open todo list</span>
                         <ol>
-                          <li><span class="node assertion">the counter shows 1 item left</span></li>
+                          <li>
+                            <span class="node child">Add one todo</span>
+                            <ol>
+                              <li><span class="node assertion">Check the count</span></li>
+                            </ol>
+                          </li>
                         </ol>
                       </li>
                     </ol>
-                  </li>
-                </ol>
-                <div class="verdict">
-                  <strong id="verdict">× Failed</strong><span id="comparison">Expected 1 · Got 2</span>
+                  </div>
                 </div>
+                <div class="verdict">
+                  <strong id="verdict">× Check failed</strong><span id="comparison">Expected 1 · Got 2</span>
+                </div>
+              </div>
+              <div class="spec-sheet">
+                <div class="spec-head"><code>PRODUCT.md</code><span>Read by the next agent</span></div>
+                <p><strong>Todo app</strong> · Sign in and manage lists.</p>
+                <p class="product-check"><span>From the test</span> The counter shows 1 item left.</p>
               </div>
             </div>
             <figcaption>
@@ -105,16 +115,19 @@
         </div>
         <section class="details" aria-label="How Proofwright works">
           <section>
-            <h2>Test a real journey</h2>
-            <p>Write the steps once. Child flows replay them before testing what happens next.</p>
+            <h2>Run real browser tests</h2>
+            <p>Give your agent reusable Playwright flows for the journeys that matter.</p>
           </section>
           <section>
             <h2>See where it broke</h2>
-            <p>Open the failed check’s screenshot from your pull request.</p>
+            <p>See the failed check and what the user saw, right from the pull request.</p>
           </section>
           <section>
-            <h2>Keep the spec current</h2>
-            <p>Each named check becomes a line in <code>PRODUCT.md</code>.</p>
+            <h2>Start the next chat with context</h2>
+            <p>
+              Point each new agent to one <code>PRODUCT.md</code> with the app overview, setup, and tested
+              behavior.
+            </p>
           </section>
         </section>
         <section class="try-it" aria-labelledby="try-heading">
