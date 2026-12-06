@@ -51,17 +51,17 @@
             </div>
           </div>
           <figure class="example" id="evidence">
-            <figcaption>Example <span>Todo app</span></figcaption>
+            <figcaption><strong>Todo app</strong><span>Example workflow</span></figcaption>
             <div class="flow-card">
               <div class="card-title"><strong>Playwright flows</strong><span>Real browser</span></div>
               <ul class="flow-tree">
                 <li>
-                  Open a todo list
+                  <span class="flow-label">Open a todo list</span>
                   <ul>
                     <li>
-                      Add a todo
+                      <span class="flow-label">Add a todo</span>
                       <ul>
-                        <li><strong>Complete a todo</strong></li>
+                        <li><strong class="flow-label">Complete a todo</strong></li>
                       </ul>
                     </li>
                   </ul>
@@ -89,16 +89,15 @@
           <div class="feature">
             <h2>A product spec agents carry forward</h2>
             <p>
-              Proofwright creates <code>PRODUCT.md</code>. Your agent fills in what the app does, why it
-              exists, and how to run it, then updates the file as you build. New sessions start with the same
-              brief.
+              Your agent keeps the product’s purpose, setup, and intended behavior in <code>PRODUCT.md</code>.
+              Every new session starts with the same brief.
             </p>
           </div>
           <div class="feature">
             <h2>Browser tests your agents build on</h2>
             <p>
-              As features change, your agents add or update Playwright flows. Each child flow replays its
-              parent’s steps, so a test for completing a todo can start after adding one.
+              Agents add Playwright flows as you build. Each child flow reuses its parent’s steps, so the test
+              for completing a todo starts with one already on the list.
             </p>
           </div>
           <p class="ci-note">
