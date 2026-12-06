@@ -44,13 +44,14 @@ if (
   "IntersectionObserver" in window &&
   window.matchMedia("(prefers-reduced-motion: no-preference)").matches
 ) {
+  const visibleRatio = 0.67;
   const observer = new IntersectionObserver(
     ([entry]) => {
-      if (!entry.isIntersecting) return;
+      if (entry.intersectionRatio < visibleRatio) return;
       example.dataset.trace = "";
       observer.disconnect();
     },
-    { threshold: 0.67 },
+    { threshold: visibleRatio },
   );
   observer.observe(example);
 }
