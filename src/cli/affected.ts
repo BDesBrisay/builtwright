@@ -102,13 +102,44 @@ export function prepareRecording(work: string, root: string, blobs: Record<strin
   return join(dir, LIST_FILE);
 }
 
-/** The old lines a diff between two blobs touches. An insertion touches the lines around it. */
+/** A whole new function or method: nothing runs it until other code calls it, which is its own change. */
+const DECLARATION =
+  /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\b|(?:static\s+|get\s+|set\s+|async\s+|\*\s*)*(?!(?:if|for|while|switch|catch|with|return|function)\b)#?[\w$]+\s*\([^)]*\)\s*\{|(?:const|let|var)\s+[\w$]+\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>))/;
+
+export function isNewFunction(added: readonly string[]): boolean {
+  const code = added.map((line) => line.trim()).filter((line) => line && !/^(?:\/\/|\/\*|\*)/.test(line));
+  if (!code.length || !DECLARATION.test(code[0]!)) return false;
+  let depth = 0;
+  for (const line of code) {
+    for (const char of line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, "")) {
+      if (char === "{") depth++;
+      else if (char === "}" && --depth < 0) return false;
+    }
+  }
+  return depth === 0 && /[};]\s*,?$/.test(code.at(-1)!);
+}
+
+/**
+ * The old lines a diff between two blobs touches. An insertion touches the lines around it,
+ * unless what it adds is a whole new function, which nothing runs until a call to it is added.
+ */
 export function changedLines(diff: string): LineRanges {
   const ranges: LineRanges = [];
-  for (const match of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/gm)) {
+  const hunks = diff.split(/^(?=@@ )/m).filter((hunk) => hunk.startsWith("@@ "));
+  for (const hunk of hunks) {
+    const match = hunk.match(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/)!;
     const start = Number(match[1]);
     const count = match[2] === undefined ? 1 : Number(match[2]);
-    ranges.push(count ? [start, start + count - 1] : [Math.max(1, start), start + 1]);
+    if (count) {
+      ranges.push([start, start + count - 1]);
+      continue;
+    }
+    const added = hunk
+      .split("\n")
+      .slice(1)
+      .filter((line) => line.startsWith("+"))
+      .map((line) => line.slice(1));
+    if (!isNewFunction(added)) ranges.push([Math.max(1, start), start + 1]);
   }
   return ranges;
 }
@@ -134,9 +165,16 @@ export function selectAffected(
   const root = settings.root;
   const flowsDir = toPosix(relative(root, settings.flowsDir));
   const product = toPosix(relative(root, settings.product));
-  const changed = [...new Set([...Object.keys(blobs), ...Object.keys(map.snapshot)])].filter(
-    (file) => blobs[file] !== map.snapshot[file],
-  );
+  // Changed since the last run, or since a test that hasn't run since recorded it.
+  const recorded = Object.values(map.tests).flatMap((files) => Object.entries(files));
+  const changed = [
+    ...new Set([
+      ...[...new Set([...Object.keys(blobs), ...Object.keys(map.snapshot)])].filter(
+        (file) => blobs[file] !== map.snapshot[file],
+      ),
+      ...recorded.filter(([file, use]) => blobs[file] !== use.blob).map(([file]) => file),
+    ]),
+  ];
   const everything = changed.find((file) => matchesAny(file, EVERYTHING));
   if (everything) return { all: true, reason: `${everything} changed` };
 
