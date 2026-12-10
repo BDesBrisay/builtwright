@@ -3,20 +3,20 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BuiltWright — Browser tests for AI-written code</title>
+    <title>BuiltWright — Every change your agents make, logged and proven</title>
     <meta
       name="description"
-      content="Give your coding agents a shared product spec, end-to-end Playwright tests, and GitHub Actions checks on every pull request."
+      content="BuiltWright keeps your product spec, work log and browser tests in the repo, so any coding agent can pick up the project and every change is proven in a real browser."
     >
     <meta name="theme-color" content="#faf9f3">
-    <meta property="og:title" content="BuiltWright — Browser tests for AI-written code">
+    <meta property="og:title" content="BuiltWright — Every change your agents make, logged and proven">
     <meta
       property="og:description"
-      content="Give your coding agents a shared product spec, end-to-end Playwright tests, and GitHub Actions checks on every pull request."
+      content="BuiltWright keeps your product spec, work log and browser tests in the repo, so any coding agent can pick up the project and every change is proven in a real browser."
     >
     <meta property="og:type" content="website">
     <link rel="canonical" href="https://bdesbrisay.github.io/builtwright/">
-    <link rel="icon" href="mark.svg?v=2" type="image/svg+xml">
+    <link rel="icon" href="mark.svg?v=3" type="image/svg+xml">
     <link rel="stylesheet" href="site.css">
     <script src="site.js" defer></script>
   </head>
@@ -24,19 +24,22 @@
     <a class="skip" href="#main">Skip to content</a>
     <div class="wrap">
       <header>
-        <a class="brand" href="./"><img src="mark.svg?v=2" width="35" height="35" alt="">BuiltWright</a>
+        <a class="brand" href="./"><img src="mark.svg?v=3" width="34" height="34" alt="">BuiltWright</a>
         <nav aria-label="Project">
-          <a href="https://github.com/BDesBrisay/builtwright#readme">Docs</a
+          <a href="#how">How it works</a
+          ><a href="#start">Quick start</a
+          ><a href="https://github.com/BDesBrisay/builtwright#readme">Docs</a
           ><a href="https://github.com/BDesBrisay/builtwright">GitHub</a>
         </nav>
       </header>
       <main id="main">
         <div class="hero">
           <div class="pitch">
-            <h1>Browser tests for<br><em>AI-written code.</em></h1>
+            <h1>Every change your agents make, <em>logged and proven.</em></h1>
             <p class="intro">
-              BuiltWright gives your coding agents one product spec to follow, Playwright tests to verify
-              their changes, and GitHub Actions checks before you merge.
+              BuiltWright keeps your product’s spec, work log and browser tests in the repo. Any coding agent
+              can pick up where the last one stopped, and every change is proven in a real browser before it
+              merges.
             </p>
             <div class="install" id="install">
               <div class="command">
@@ -44,16 +47,16 @@
                 <button type="button" id="copy-command" aria-label="Copy install command" hidden>Copy</button>
               </div>
               <p class="install-note">
-                Needs Node 20.19+ and <code>@playwright/test</code>.
-                <a href="https://github.com/BDesBrisay/builtwright#quick-start">Quick start</a>.
+                Then run <code>npx builtwright init</code>. Works with any web app on Node 20.19+.
+                <a href="#start">Quick start</a>
               </p>
               <p id="copy-status" class="sr" role="status"></p>
             </div>
           </div>
           <figure class="example" id="evidence">
-            <figcaption><strong>Todo app</strong><span>Example workflow</span></figcaption>
+            <figcaption><strong>Todo app</strong><span>What one change leaves behind</span></figcaption>
             <div class="flow-card">
-              <div class="card-title"><strong>Playwright flows</strong><span>Real browser</span></div>
+              <div class="card-title"><strong>Browser flows</strong><span>Playwright</span></div>
               <ul class="flow-tree">
                 <li>
                   <span class="flow-label">Open a todo list</span>
@@ -72,12 +75,12 @@
                 <span>the counter shows 0 items left</span>
               </div>
             </div>
-            <p class="spec-connection"><span aria-hidden="true">↓</span> Named checks update the spec</p>
+            <p class="spec-connection"><span aria-hidden="true">↓</span> Recorded for the next agent</p>
             <div class="spec-card">
               <div class="card-title">
-                <strong><code>PRODUCT.md</code></strong><span>Read by each new agent</span>
+                <strong><code>worklog/</code> · <code>PRODUCT.md</code></strong><span>Read by every new session</span>
               </div>
-              <p>Track tasks and mark them complete.</p>
+              <p>Completing a todo now updates the counter.</p>
               <dl class="spec-check">
                 <dt>Behavior</dt>
                 <dd>the counter shows 0 items left</dd>
@@ -85,37 +88,110 @@
             </div>
           </figure>
         </div>
-        <section class="features" aria-label="What BuiltWright adds to your repo">
-          <div class="feature">
-            <h2>A product spec agents carry forward</h2>
-            <p>
-              Your agent keeps the product’s purpose, setup, and intended behavior in <code>PRODUCT.md</code>.
-              Every new session starts with the same brief.
-            </p>
+
+        <section class="block" aria-labelledby="adds-heading">
+          <h2 id="adds-heading" class="section-title">What it adds to your repo</h2>
+          <div class="cards">
+            <article class="card">
+              <p class="file"><code>PRODUCT.md</code></p>
+              <h3>The product spec</h3>
+              <p>
+                What the product is, how it’s built and how to run it. Its Behavior section is generated from the
+                tests, so it can’t drift.
+              </p>
+            </article>
+            <article class="card">
+              <p class="file"><code>worklog/</code> <code>ROADMAP.md</code></p>
+              <h3>The work log</h3>
+              <p>
+                What each change did, why, and what’s left. <code>builtwright status</code> sums it up, so you
+                can switch agents mid-project.
+              </p>
+            </article>
+            <article class="card">
+              <p class="file"><code>flows/</code></p>
+              <h3>Browser tests</h3>
+              <p>
+                Playwright user journeys shaped as a tree. Each flow starts where its parent ends, and runs only
+                when a change affects it.
+              </p>
+            </article>
+            <article class="card">
+              <p class="file"><code>AGENTS.md</code> · hooks · CI</p>
+              <h3>A guard agents can’t skip</h3>
+              <p>
+                <code>builtwright check</code> fails when app code changes without a test and a log entry. Agent
+                hooks and GitHub Actions run it.
+              </p>
+            </article>
           </div>
-          <div class="feature">
-            <h2>Browser tests your agents build on</h2>
-            <p>
-              Agents add Playwright flows as you build. Each child flow reuses its parent’s steps, so the test
-              for completing a todo starts with one already on the list.
-            </p>
-          </div>
-          <p class="ci-note">
-            GitHub Actions runs the flows on pull requests and links to screenshots and traces when a check
-            fails.
+        </section>
+
+        <section class="block" id="how" aria-labelledby="how-heading">
+          <h2 id="how-heading" class="section-title">How an agent works with it</h2>
+          <ol class="steps">
+            <li>
+              <code>npx builtwright status</code>
+              <p>Catch up: the product, the roadmap, recent work and anything unverified.</p>
+            </li>
+            <li>
+              <span class="step-plain">Change the app</span>
+              <p>Add or update the flow that proves the change.</p>
+            </li>
+            <li>
+              <code>npx builtwright run</code>
+              <p>Run the affected flows in a real browser. Failures show the check, a screenshot and a trace.</p>
+            </li>
+            <li>
+              <code>npx builtwright log "…"</code>
+              <p>Write down what changed, what didn’t work, and what’s left.</p>
+            </li>
+            <li>
+              <code>npx builtwright check</code>
+              <p>Confirm nothing was skipped, and update the spec. Then open the PR with the evidence.</p>
+            </li>
+          </ol>
+          <p class="aside">
+            <code>AGENTS.md</code> gives every agent these steps. Claude Code, Codex, Cursor, Copilot and any agent
+            that reads <code>AGENTS.md</code> follow them, with no extra setup.
           </p>
         </section>
+
+        <section class="block" id="start" aria-labelledby="start-heading">
+          <h2 id="start-heading" class="section-title">Quick start</h2>
+          <ol class="start">
+            <li>
+              <h3>Install it in your web app</h3>
+              <pre><code>npm install -D builtwright @playwright/test
+npx builtwright init</code></pre>
+              <p><code>init</code> detects your framework and dev server, then writes the files above.</p>
+            </li>
+            <li>
+              <h3>Ask your coding agent</h3>
+              <blockquote>
+                Set up builtwright: fill in PRODUCT.md and write flows for this app’s main journeys.
+              </blockquote>
+            </li>
+            <li>
+              <h3>Keep building</h3>
+              <p>
+                Every task now goes through the loop. When you switch agents, the next one starts with
+                <code>npx builtwright status</code> and carries on.
+              </p>
+            </li>
+          </ol>
+        </section>
+
         <section class="try-it" aria-labelledby="try-heading">
           <h2 id="try-heading">Start with <em>one user flow.</em></h2>
-          <a class="setup-link" href="https://github.com/BDesBrisay/builtwright#quick-start"
-            >Open the setup guide</a
-          >
+          <a class="setup-link" href="https://github.com/BDesBrisay/builtwright#readme">Read the docs</a>
         </section>
       </main>
       <footer>
         <a href="https://github.com/BDesBrisay/builtwright/blob/main/LICENSE">MIT License</a>
         <div>
-          <a href="https://github.com/BDesBrisay/builtwright/blob/main/CONTRIBUTING.md">Contribute</a
+          <a href="https://www.npmjs.com/package/builtwright">npm</a
+          ><a href="https://github.com/BDesBrisay/builtwright/blob/main/CONTRIBUTING.md">Contribute</a
           ><a
             id="feedback"
             href="https://github.com/BDesBrisay/builtwright/issues/new?title=%5BVibe%20feedback%5D%20BuiltWright&amp;body=%3C%21--%20vibe-feedback%3Abuiltwright%20--%3E%0A%0AWhat%20did%20you%20try%2C%20and%20what%20happened%3F"
