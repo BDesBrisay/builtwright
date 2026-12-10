@@ -1,5 +1,5 @@
 {
-  "name": "proofwright",
+  "name": "builtwright",
   "version": "0.1.0",
   "description": "The verification layer for AI-written code: end-to-end flows plus a living product spec, kept up to date on every change.",
   "keywords": [
@@ -21,10 +21,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/BDesBrisay/proofwright.git"
+    "url": "git+https://github.com/BDesBrisay/builtwright.git"
   },
   "bin": {
-    "proofwright": "dist/cli/index.js"
+    "builtwright": "dist/cli/index.js"
   },
   "exports": {
     ".": {
@@ -62,8 +62,8 @@
     "typescript": "~5.9.0",
     "vitest": "^4.1.12"
   },
-  "homepage": "https://bdesbrisay.github.io/proofwright/",
+  "homepage": "https://bdesbrisay.github.io/builtwright/",
   "bugs": {
-    "url": "https://github.com/BDesBrisay/proofwright/issues"
+    "url": "https://github.com/BDesBrisay/builtwright/issues"
   }
 }

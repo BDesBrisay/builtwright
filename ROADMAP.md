@@ -4,12 +4,12 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Trying the work log, quick runs and per-worker servers on Proofwright itself before any other project gets them.
+- Trying the work log, quick runs and per-worker servers on BuiltWright itself before any other project gets them.
 
 ## Next
 
 - Use them in a real project with slow, stateful flows, and measure the difference.
-- Publish the package to npm. The website already says `npm install -D proofwright`.
+- Publish the package to npm. The website already says `npm install -D builtwright`.
 
 ## Later
 

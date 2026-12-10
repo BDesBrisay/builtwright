@@ -7,10 +7,10 @@ import type { FlowMeta } from "../meta.js";
 import { DUMP_ENV } from "../register.js";
 
 export const CONFIG_NAMES = [
-  "proofwright.config.ts",
-  "proofwright.config.mts",
-  "proofwright.config.js",
-  "proofwright.config.mjs",
+  "builtwright.config.ts",
+  "builtwright.config.mts",
+  "builtwright.config.js",
+  "builtwright.config.mjs",
 ];
 
 export class UserError extends Error {}
@@ -31,7 +31,7 @@ export function findProject(cwd: string, explicit?: string): Project {
     throw new UserError(
       explicit
         ? `No config at ${explicit}.`
-        : "No proofwright.config.ts here. Run `npx proofwright init` in your app's folder first.",
+        : "No builtwright.config.ts here. Run `npx builtwright init` in your app's folder first.",
     );
   }
   const root = dirname(configFile);

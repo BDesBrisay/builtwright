@@ -23,9 +23,9 @@ export const ANNOTATION = {
   /** The ids of the flows the test steps through, root first, space-separated. */
   CHAIN: "chain",
 } as const;
-/** Set by `proofwright check`: where to write the flow metadata while Playwright lists tests. */
-export const DUMP_ENV = "PROOFWRIGHT_DUMP";
-export const READ_ONLY_ENV = "PROOFWRIGHT_READ_ONLY";
+/** Set by `builtwright check`: where to write the flow metadata while Playwright lists tests. */
+export const DUMP_ENV = "BUILTWRIGHT_DUMP";
+export const READ_ONLY_ENV = "BUILTWRIGHT_READ_ONLY";
 
 /** CommonJS projects hand an ES module's default export over as `module.default.default`. */
 function flowOf(file: string, module: Record<string, unknown>): Flow {

@@ -27,7 +27,7 @@ export type FlowArgs<P extends FlowState = FlowState> = FlowContext & {
   subject: Subject;
 };
 
-const FLOW = Symbol.for("proofwright.flow");
+const FLOW = Symbol.for("builtwright.flow");
 
 export type Flow<P extends FlowState = any> = {
   readonly [FLOW]: true;

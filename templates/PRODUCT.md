@@ -20,7 +20,7 @@ The source of truth for what this product is, how it's built and how to run it. 
 
 ## Run it locally
 
-`{{command}}` starts the app at {{url}}. `npx proofwright run` starts it too, when it isn't already running.
+`{{command}}` starts the app at {{url}}. `npx builtwright run` starts it too, when it isn't already running.
 
 <!-- TODO: Anything else it needs: environment variables, a database, seed data, accounts to sign in with. -->
 
