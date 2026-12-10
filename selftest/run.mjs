@@ -225,6 +225,41 @@ try {
   assert.deepEqual(Object.keys(outcomes()).sort(), ["todos/add [work]", "todos/add/clear [work]"]);
   result = pw("run");
   assert.match(result.out, /Nothing to run/, "a passing run is the new baseline");
+  writeFileSync(
+    todosJs,
+    todosSource.replace("items[i].done = !items[i].done;", "items[i].done = items[i].done !== true;"),
+  );
+  result = pw("run");
+  assert.equal(result.status, 0, result.out);
+  assert.ok(
+    outcomes()["todos/add/complete [work]"],
+    "lines that ran before a reload count: complete checks the box, then reloads",
+  );
+  writeFileSync(
+    todosJs,
+    todosSource.replace(
+      "save(load().filter((item) => !item.done));",
+      "save(load().filter((item) => !item.done && true));",
+    ),
+  );
+  result = pw("run", "todos/add/complete", "--subject", "work");
+  assert.equal(result.status, 0, result.out);
+  result = pw("run");
+  assert.match(result.out, /Affected: \d of 6 tests \(1 because it runs changed lines of todos\.js;/);
+  assert.equal(outcomes()["todos/add/clear [work]"], "expected", "running other flows doesn't drop a change");
+  writeFileSync(todosJs, todosSource);
+  assert.equal(pw("run").status, 0);
+  writeFileSync(
+    todosJs,
+    todosSource.replace(
+      'document.querySelector("#new")',
+      'function shout(text) {\n  return text.toUpperCase();\n}\ndocument.querySelector("#new")',
+    ),
+  );
+  result = pw("run");
+  assert.match(result.out, /Nothing to run/, "a new function nothing calls affects no test");
+  writeFileSync(todosJs, todosSource);
+  assert.match(pw("run").out, /Nothing to run/);
   writeFileSync(todosJs, todosSource.replace('" items left"', '" items to go"'));
   result = pw("run");
   assert.equal(result.status, 1, result.out);

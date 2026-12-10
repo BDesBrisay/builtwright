@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Browser, BrowserContext, BrowserType, Page } from "@playwright/test";
 
 /**
  * What each test runs, recorded while `builtwright run` runs it, so the next run can pick only
@@ -81,23 +81,175 @@ export function filesFor(url: string, root: string, files: readonly string[]): s
   return matches.length <= 3 ? matches : [];
 }
 
+/** Joins two sets of line ranges. */
+export function unionLines(a: LineRanges, b: LineRanges): LineRanges {
+  const merged: LineRanges = [];
+  for (const [from, to] of [...a, ...b].sort((x, y) => x[0] - y[0])) {
+    const last = merged.at(-1);
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  return merged;
+}
+
+type Script = { url: string; source?: string; functions: V8Function[] };
+type Patched = { target: object; key: string; own: boolean; original: unknown };
+
+/**
+ * Watches every page a test opens: the fixture's page, tabs it opens, and pages in contexts and
+ * browsers the test makes itself, such as with `browser.newContext()` or `chromium.launch()`.
+ * Each page's scripts are collected before it closes, so a reload or a closed context loses nothing.
+ */
+class Recorder {
+  readonly scripts: Script[] = [];
+  readonly loaded = new Set<string>();
+  /** Pages whose scripts V8 coverage doesn't see: their files count as wholly used. */
+  readonly imprecise = new Set<string>();
+  private readonly pages = new Map<Page, { precise: boolean; onResponse: (r: { url(): string }) => void }>();
+  private readonly contexts = new Set<BrowserContext>();
+  private readonly browsers = new Set<Browser>();
+  private readonly patched: Patched[] = [];
+  private readonly offs: (() => void)[] = [];
+
+  /** Replaces a method on one object until the recording stops. */
+  private wrap<T extends object>(
+    target: T,
+    key: string,
+    wrapper: (original: (...args: never[]) => unknown) => unknown,
+  ) {
+    const record = target as Record<string, unknown>;
+    const original = record[key];
+    if (typeof original !== "function") return;
+    this.patched.push({ target, key, own: Object.hasOwn(record, key), original });
+    record[key] = wrapper(original.bind(target) as (...args: never[]) => unknown);
+  }
+
+  async page(page: Page) {
+    if (this.pages.has(page)) return;
+    const entry = {
+      precise: true,
+      onResponse: (response: { url(): string }) => {
+        this.loaded.add(response.url());
+        if (!entry.precise) this.imprecise.add(response.url());
+      },
+    };
+    this.pages.set(page, entry);
+    page.on("response", entry.onResponse);
+    page.once("close", () => this.forget(page));
+    this.wrap(page, "close", (close) => async (...args: never[]) => {
+      await this.collect(page);
+      return close(...args);
+    });
+    try {
+      await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
+    } catch {
+      entry.precise = false;
+    }
+  }
+
+  context(context: BrowserContext) {
+    if (this.contexts.has(context)) return;
+    this.contexts.add(context);
+    const onPage = (page: Page) => void this.page(page);
+    context.on("page", onPage);
+    this.offs.push(() => context.off("page", onPage));
+    this.wrap(context, "newPage", (newPage) => async (...args: never[]) => {
+      const page = (await newPage(...args)) as Page;
+      await this.page(page);
+      return page;
+    });
+    this.wrap(context, "close", (close) => async (...args: never[]) => {
+      await Promise.all(context.pages().map((page) => this.collect(page)));
+      return close(...args);
+    });
+  }
+
+  browser(browser: Browser) {
+    if (this.browsers.has(browser)) return;
+    this.browsers.add(browser);
+    for (const context of browser.contexts()) this.context(context);
+    this.wrap(browser, "newContext", (newContext) => async (...args: never[]) => {
+      const context = (await newContext(...args)) as BrowserContext;
+      this.context(context);
+      return context;
+    });
+    this.wrap(browser, "newPage", (newPage) => async (...args: never[]) => {
+      const page = (await newPage(...args)) as Page;
+      this.context(page.context());
+      await this.page(page);
+      return page;
+    });
+    this.wrap(browser, "close", (close) => async (...args: never[]) => {
+      await Promise.all(
+        browser
+          .contexts()
+          .flatMap((c) => c.pages())
+          .map((page) => this.collect(page)),
+      );
+      return close(...args);
+    });
+  }
+
+  /** Browsers the test launches or connects to itself. */
+  launchers(types: readonly BrowserType[]) {
+    for (const type of types) {
+      for (const key of ["launch", "connect", "connectOverCDP"]) {
+        this.wrap(type, key, (launch) => async (...args: never[]) => {
+          const browser = (await launch(...args)) as Browser;
+          this.browser(browser);
+          return browser;
+        });
+      }
+      this.wrap(type, "launchPersistentContext", (launch) => async (...args: never[]) => {
+        const context = (await launch(...args)) as BrowserContext;
+        this.context(context);
+        for (const page of context.pages()) await this.page(page);
+        return context;
+      });
+    }
+  }
+
+  private forget(page: Page) {
+    const entry = this.pages.get(page);
+    if (entry) page.off("response", entry.onResponse);
+    this.pages.delete(page);
+  }
+
+  private async collect(page: Page) {
+    const entry = this.pages.get(page);
+    if (!entry) return;
+    this.forget(page);
+    if (entry.precise) this.scripts.push(...(await page.coverage.stopJSCoverage().catch(() => [])));
+  }
+
+  async stop() {
+    await Promise.all([...this.pages.keys()].map((page) => this.collect(page)));
+    for (const off of this.offs) off();
+    for (const { target, key, own, original } of this.patched.reverse()) {
+      const record = target as Record<string, unknown>;
+      if (own) record[key] = original;
+      else delete record[key];
+    }
+  }
+}
+
 /** Starts recording a test; the returned function stops and writes what it ran. */
-export async function startRecording(page: Page): Promise<(title: string) => Promise<void>> {
+export async function startRecording(
+  page: Page,
+  launchers: readonly BrowserType[] = [],
+): Promise<(title: string) => Promise<void>> {
   const listFile = process.env[RECORD_ENV];
   if (!listFile || !existsSync(listFile)) return async () => {};
   const list = JSON.parse(readFileSync(listFile, "utf8")) as FilesList;
-  const loaded = new Set<string>();
-  const onResponse = (response: { url(): string }) => loaded.add(response.url());
-  page.on("response", onResponse);
-  let precise = false;
-  try {
-    await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
-    precise = true;
-  } catch {}
+  const recorder = new Recorder();
+  const browser = page.context().browser();
+  if (browser) recorder.browser(browser);
+  recorder.context(page.context());
+  await recorder.page(page);
+  recorder.launchers(launchers);
 
   return async (title) => {
-    page.off("response", onResponse);
-    const scripts = precise ? await page.coverage.stopJSCoverage().catch(() => []) : [];
+    await recorder.stop();
     const files: Record<string, FileUse> = {};
     const disk = new Map<string, Buffer | undefined>();
     const read = (file: string) => {
@@ -107,20 +259,28 @@ export async function startRecording(page: Page): Promise<(title: string) => Pro
       }
       return disk.get(file);
     };
-    for (const script of scripts) {
+    // A script can load many times, on reloads and in other pages: the lines that ran add up.
+    const whole = new Set<string>();
+    for (const script of recorder.scripts) {
       for (const file of filesFor(script.url, list.root, list.files)) {
         const content = read(file);
         if (!content) continue;
         const same = script.source !== undefined && script.source === content.toString("utf8");
-        const lines = same ? executedLines(script.source!, script.functions) : undefined;
-        files[file] = { blob: blobId(content), ...(lines ? { lines } : {}) };
+        if (!same) whole.add(file);
+        const lines = same ? executedLines(script.source!, script.functions) : [];
+        const before = files[file]?.lines ?? [];
+        files[file] = { blob: blobId(content), lines: unionLines(before, lines) };
       }
     }
-    for (const url of loaded) {
+    for (const url of recorder.loaded) {
       for (const file of filesFor(url, list.root, list.files)) {
-        const content = read(file);
-        if (content && !files[file]) files[file] = { blob: blobId(content) };
+        if (!read(file)) continue;
+        if (!files[file] || recorder.imprecise.has(url)) whole.add(file);
       }
+    }
+    for (const file of whole) {
+      const content = read(file);
+      if (content) files[file] = { blob: blobId(content) };
     }
     const use: TestUse = { title, files };
     mkdirSync(list.parts, { recursive: true });

@@ -13,6 +13,7 @@ import {
   codeVersion,
   currentBlobs,
   prepareRecording,
+  readMap,
   recordRun,
   selectAffected,
   titlesOf,
@@ -91,16 +92,26 @@ export async function run(project: Project, options: RunOptions): Promise<number
 
   // Locally, with no flows named, run only what the changes affect. CI runs everything.
   const affectedOnly = !process.env.CI && !options.all && !flows.length && !options.grep && !options.ui;
-  let loaded: ReturnType<typeof loadFlows> | undefined;
-  let selected: string[] | undefined;
   let grep = options.grep ?? flowGrep({ flows, subject: options.subject });
   const blobs = before ? currentBlobs(project.root) : undefined;
-  if (affectedOnly && before && blobs) {
-    loaded = loadFlows(project);
+  // The tests the changes since the last run affect. A run that leaves some of them out, such as
+  // one with flows named, keeps them due for the next run instead of forgetting the change.
+  let due: string[] | undefined;
+  let loaded: ReturnType<typeof loadFlows> | undefined;
+  if (before && blobs && affectedOnly) loaded = loadFlows(project);
+  else if (before && blobs && readMap(project.work)) {
+    try {
+      loaded = loadFlows(project);
+    } catch {
+      // A broken flow file: the run below reports it, as it would without a map.
+    }
+  }
+  if (loaded && blobs) {
     const selection = selectAffected(loaded.settings, project.work, loaded.flows, blobs);
-    if (selection.all) console.log(`Running every test: ${selection.reason}.`);
-    else {
-      selected = selection.titles.filter(
+    due = selection.all ? loaded.flows.flatMap(titlesOf) : selection.titles;
+    if (affectedOnly && selection.all) console.log(`Running every test: ${selection.reason}.`);
+    else if (affectedOnly && !selection.all) {
+      const selected = selection.titles.filter(
         (title) => !options.subject || title.endsWith(` [${options.subject}]`),
       );
       if (!selected.length) {
@@ -114,7 +125,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
           failed: [],
         };
         writeIfChanged(join(project.work, LAST_RUN_FILE), `${JSON.stringify(lastRun, null, 2)}\n`);
-        recordRun(project.work, project.root, blobs, undefined, []);
+        recordRun(project.work, project.root, blobs, undefined, due);
         return 0;
       }
       console.log(
@@ -144,11 +155,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
   const settings = readSettings(project);
   if (!existsSync(reportFile) || !settings || options.ui) return status;
   const report = JSON.parse(readFileSync(reportFile, "utf8")) as FlowReport;
-  if (blobs) {
-    const everything = !flows.length && !options.grep && !options.subject;
-    const asked = selected ?? (everything && loaded ? loaded.flows.flatMap(titlesOf) : undefined);
-    recordRun(project.work, project.root, blobs, report, options.quick ? asked : undefined);
-  }
+  if (blobs) recordRun(project.work, project.root, blobs, report, due);
   if (!report.flows.length && (flows.length || options.subject)) {
     const asked = [...flows, ...(options.subject ? [`subject "${options.subject}"`] : [])];
     console.error(`\nNo test matches ${asked.join(" with ")}.`);

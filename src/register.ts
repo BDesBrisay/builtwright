@@ -1,4 +1,4 @@
-import { type PlaywrightTestArgs, type TestDetails, test } from "@playwright/test";
+import { chromium, firefox, type PlaywrightTestArgs, type TestDetails, test, webkit } from "@playwright/test";
 import { restoreCheckpoint, saveCheckpoint } from "./checkpoint.js";
 import { createContext } from "./context.js";
 import { startRecording } from "./coverage.js";
@@ -96,7 +96,7 @@ export function flowTests(
           const timeout = timeoutOf(node);
           if (timeout) test.setTimeout(timeout);
           const context = createContext(page);
-          const stopRecording = await startRecording(page);
+          const stopRecording = await startRecording(page, [chromium, firefox, webkit]);
           try {
             let state: FlowState = {};
             let from = 0;
