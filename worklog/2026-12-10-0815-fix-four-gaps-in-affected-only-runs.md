@@ -15,11 +15,13 @@ Running affected-only selection on Atlas, a real project, showed four ways it pi
 4. **A new function counted as touching the lines next to it.** Those lines are often run by every test, so a new function could pick 25+ tests. Now a pure insertion that is a whole new function or method (`isNewFunction`: it starts with a declaration and its braces balance) touches nothing. Any call to the new function is its own hunk and still picks its tests. Other insertions still touch the lines around them.
 
 Fixture changes for the selftest:
+
 - The clear flow now clears in a second context that it opens itself.
 - The complete flow reloads before it checks.
 
 One thing went wrong along the way. Computing what's due made `run --all` load the flows first, which changed how a broken flow file was reported. When flows are named, a loading error is now ignored, so Playwright reports it as before.
 
 What's left:
+
 - `prove` still can't run in this repo because the old checkout has no `dist/`.
 - `isNewFunction` is a line-based heuristic. A new top-level statement, or a function with a default argument that has side effects, still counts as touching its neighbors, which errs toward running more tests.
