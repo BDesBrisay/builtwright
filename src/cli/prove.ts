@@ -11,7 +11,7 @@ import { changesSince, git } from "./git.js";
 import { findProject, loadFlows, type Project, UserError } from "./project.js";
 
 /**
- * `proofwright prove`: runs the changed flows against the app as it was before the change. A flow
+ * `builtwright prove`: runs the changed flows against the app as it was before the change. A flow
  * that proves the change fails there; one that passes would have passed without it.
  */
 export async function prove(project: Project, { base }: { base?: string }): Promise<number> {
@@ -35,7 +35,7 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
   // Git reports real paths; a symlinked checkout would otherwise look like it's outside the repo.
   const root = realpathSync(project.root);
   const gitRoot = realpathSync(changes.gitRoot);
-  const old = join(realpathSync(mkdtempSync(join(tmpdir(), "proofwright-prove-"))), "app");
+  const old = join(realpathSync(mkdtempSync(join(tmpdir(), "builtwright-prove-"))), "app");
   const oldRoot = join(old, relative(gitRoot, root));
   if (git(gitRoot, ["worktree", "add", "--detach", "--quiet", old, changes.base.sha]) === undefined) {
     throw new UserError(`Couldn't check out ${changes.base.ref} to compare with.`);

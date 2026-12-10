@@ -10,7 +10,7 @@ import { loadFlows, type Project, UserError } from "./project.js";
 import { flowTypeErrors } from "./typecheck.js";
 
 export const LAST_RUN_FILE = "last-run.json";
-const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
+const NO_FLOW_ENV = "BUILTWRIGHT_NO_FLOW";
 const NO_FLOW_RE = /^no-flow:\s*(.+)$/im;
 export const TODO_MARK = "<!-- TODO";
 
@@ -80,7 +80,7 @@ export type CheckResult = {
   behavior: string[];
   /** The branch the change is measured from. */
   base?: string;
-  /** A `proofwright run` that would verify this change. */
+  /** A `builtwright run` that would verify this change. */
   runCommand: string;
 };
 
@@ -92,7 +92,7 @@ export function runCommandFor(changed: readonly string[], flows: readonly FlowMe
   const covered = (id: string, by: string) => id === by || id.startsWith(`${by}/`);
   const subtrees = changed.filter((id) => !changed.some((other) => other !== id && covered(id, other)));
   const everything = flows.every((flow) => subtrees.some((id) => covered(flow.id, id)));
-  return `npx proofwright run${subtrees.length && !everything ? ` ${subtrees.join(" ")}` : ""}`;
+  return `npx builtwright run${subtrees.length && !everything ? ` ${subtrees.join(" ")}` : ""}`;
 }
 
 export function check(
@@ -104,7 +104,7 @@ export function check(
     warnings: [],
     notes: [],
     behavior: [],
-    runCommand: "npx proofwright run",
+    runCommand: "npx builtwright run",
   };
   let loaded: ReturnType<typeof loadFlows>;
   try {
@@ -124,7 +124,7 @@ export function check(
   if (product === undefined || !sameSpec(extractSpec(product), spec)) {
     if (ci) {
       result.problems.push(
-        `The Behavior section of ${productName} is out of date. Run \`npx proofwright check\` locally and commit ${productName}.`,
+        `The Behavior section of ${productName} is out of date. Run \`npx builtwright check\` locally and commit ${productName}.`,
       );
     } else {
       writeFileSync(settings.product, upsertSpec(product ?? "# Product\n", spec));
@@ -189,7 +189,7 @@ export function check(
   if (existsSync(join(settings.root, WORKLOG_DIR))) {
     if (scope.appFiles.length && !scope.logFiles.length && !reason) {
       result.problems.push(
-        `App code changed but the work log didn't. Run \`npx proofwright log "<what you did>"\` and fill in the file it makes, so the next agent can pick this up.`,
+        `App code changed but the work log didn't. Run \`npx builtwright log "<what you did>"\` and fill in the file it makes, so the next agent can pick this up.`,
       );
     }
     for (const file of scope.logFiles) {

@@ -45,7 +45,7 @@ export type Detected = {
   url: string;
   include: string[];
   hasPlaywright: boolean;
-  hasProofwright: boolean;
+  hasBuiltWright: boolean;
 };
 
 function detectPackageManager(dir: string): PackageManager {
@@ -81,7 +81,7 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
     url: `http://localhost:${port}`,
     include: include.length ? include : ["**"],
     hasPlaywright: !!deps["@playwright/test"],
-    hasProofwright: !!deps.proofwright,
+    hasBuiltWright: !!deps.builtwright,
   };
 }
 

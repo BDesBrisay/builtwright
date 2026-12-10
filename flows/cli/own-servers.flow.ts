@@ -1,4 +1,4 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 import type { Project } from "../project";
 
 /** Counts the visitors in a room. Two flows that share a server see each other. */
@@ -10,7 +10,7 @@ createServer((req, res) => {
   res.writeHead(200, { "content-type": "text/html" }).end("<p>" + here + " here</p>");
 }).listen(process.env.PORT);
 `;
-const FLOW = `import { defineFlow, expect } from "proofwright";
+const FLOW = `import { defineFlow, expect } from "builtwright";
 export default defineFlow({
   title: "Be alone in the room",
   run: async ({ page, check }) => {
@@ -31,7 +31,7 @@ export default defineFlow<{ project: Project }>({
     await check(
       "the setup signs in to every copy, and all the flows pass",
       async () => {
-        const { out } = await project.proofwright("run", "--", "--workers=2");
+        const { out } = await project.builtwright("run", "--", "--workers=2");
         expect(out).toContain("5 passed · 1 failed as expected against a copy of the app per worker");
       },
       { shot: false },
@@ -44,14 +44,14 @@ export default defineFlow<{ project: Project }>({
         project.write("flows/first.flow.ts", FLOW);
         project.write("flows/second.flow.ts", FLOW);
         const config = (url: string) =>
-          `import { defineConfig } from "proofwright";\nexport default defineConfig({ app: { command: "node app.mjs", url: "${url}", env: { PORT: "${url.split(":").at(-1)}" } } });\n`;
-        project.write("proofwright.config.ts", config("http://localhost:{port}"));
-        const own = await project.proofwright("run", "--", "--workers=2");
+          `import { defineConfig } from "builtwright";\nexport default defineConfig({ app: { command: "node app.mjs", url: "${url}", env: { PORT: "${url.split(":").at(-1)}" } } });\n`;
+        project.write("builtwright.config.ts", config("http://localhost:{port}"));
+        const own = await project.builtwright("run", "--", "--workers=2");
         expect(own.out).toContain("2 passed against a copy of the app per worker");
 
         const port = 20_000 + (process.pid % 20_000);
-        project.write("proofwright.config.ts", config(`http://localhost:${port}`));
-        const shared = await project.proofwright("run", "--", "--workers=2");
+        project.write("builtwright.config.ts", config(`http://localhost:${port}`));
+        const shared = await project.builtwright("run", "--", "--workers=2");
         expect(shared.out, "sharing one server is what breaks them").toContain("failed against");
       },
       { shot: false },

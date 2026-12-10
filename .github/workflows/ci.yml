@@ -25,5 +25,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run selftest
-      - run: npx proofwright check --ci
-      - run: npx proofwright run
+      - run: npx builtwright check --ci
+      - run: npx builtwright run

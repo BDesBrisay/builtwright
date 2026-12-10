@@ -13,8 +13,8 @@ import { entryFor, ROADMAP_FILE } from "./handoff.js";
 import { CONFIG_NAMES, UserError } from "./project.js";
 
 const TEMPLATES = fileURLToPath(new URL("../../templates/", import.meta.url));
-const BLOCK_START = "<!-- proofwright:start -->";
-const BLOCK_END = "<!-- proofwright:end -->";
+const BLOCK_START = "<!-- builtwright:start -->";
+const BLOCK_END = "<!-- builtwright:end -->";
 const FLOWS_DIR = "flows";
 
 export type Hook = "cursor" | "claude";
@@ -46,18 +46,18 @@ export function withHook(config: any, hook: Hook, command: string, onStart?: str
     next.version ??= 1;
     next.hooks ??= {};
     const stop = (next.hooks.stop ?? []).filter(
-      (entry: any) => !String(entry.command).includes("proofwright"),
+      (entry: any) => !String(entry.command).includes("builtwright"),
     );
     next.hooks.stop = [...stop, { command, timeout: 300, loop_limit: 3 }];
   } else {
     next.hooks ??= {};
     const stop = (next.hooks.Stop ?? []).filter(
-      (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("proofwright")),
+      (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("builtwright")),
     );
     next.hooks.Stop = [...stop, { hooks: [{ type: "command", command, timeout: 300 }] }];
     if (onStart) {
       const start = (next.hooks.SessionStart ?? []).filter(
-        (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("proofwright")),
+        (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("builtwright")),
       );
       next.hooks.SessionStart = [...start, { hooks: [{ type: "command", command: onStart }] }];
     }
@@ -76,7 +76,7 @@ const isIgnored = (gitRoot: string, path: string) => git(gitRoot, ["check-ignore
 
 export async function init(root: string, options: InitOptions): Promise<void> {
   if (!existsSync(join(root, "package.json"))) {
-    throw new UserError("No package.json here. Run `npx proofwright init` in your web app's folder.");
+    throw new UserError("No package.json here. Run `npx builtwright init` in your web app's folder.");
   }
   const gitRoot = git(root, ["rev-parse", "--show-toplevel"])?.trim() ?? root;
   const dir = toPosix(relative(gitRoot, root)) || ".";
@@ -93,13 +93,13 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   };
 
   console.log(
-    `Setting up proofwright for ${found.framework ?? "your app"} (${found.packageManager}, ${found.command} at ${found.url})\n`,
+    `Setting up builtwright for ${found.framework ?? "your app"} (${found.packageManager}, ${found.command} at ${found.url})\n`,
   );
 
   if (!CONFIG_NAMES.some((name) => existsSync(join(root, name)))) {
     write(
-      join(root, "proofwright.config.ts"),
-      template("proofwright.config.ts", {
+      join(root, "builtwright.config.ts"),
+      template("builtwright.config.ts", {
         command: found.command,
         url: found.url,
         include: JSON.stringify(found.include).replace(/","/g, '", "'),
@@ -121,13 +121,13 @@ export async function init(root: string, options: InitOptions): Promise<void> {
         url: found.url,
       });
   const withSpec = upsertSpec(product, renderSpec([]));
-  if (!existsSync(productPath) || !product.includes("proofwright:behavior")) {
+  if (!existsSync(productPath) || !product.includes("builtwright:behavior")) {
     write(productPath, withSpec, { overwrite: true });
   }
 
   write(join(root, ROADMAP_FILE), template("ROADMAP.md", {}));
   if (!existsSync(join(root, WORKLOG_DIR))) {
-    const entry = entryFor("Set up proofwright", {
+    const entry = entryFor("Set up builtwright", {
       note: "Added the config, a starter flow, the roadmap and this work log.",
     });
     write(join(root, WORKLOG_DIR, entry.file), entry.content);
@@ -155,7 +155,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   for (const hook of hooks) {
     const path = hookPath(hook);
     const current = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-    const cli = `${cd}npx --no-install proofwright`;
+    const cli = `${cd}npx --no-install builtwright`;
     write(
       path,
       `${JSON.stringify(withHook(current, hook, `${cli} check --hook ${hook}`, `${cli} status`), null, 2)}\n`,
@@ -194,7 +194,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
       bun: "bun install",
     }[pm];
     write(
-      join(gitRoot, ".github", "workflows", "proofwright.yml"),
+      join(gitRoot, ".github", "workflows", "builtwright.yml"),
       template("workflow.yml", { branch, dir, setupSteps, install }),
     );
   }
@@ -202,7 +202,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   const ignorePath = join(root, ".gitignore");
   const ignore = existsSync(ignorePath) ? readFileSync(ignorePath, "utf8") : "";
   if (!ignore.split("\n").some((line) => line.trim().replace(/\/$/, "") === WORK_DIR)) {
-    write(ignorePath, `${ignore.trimEnd()}${ignore.trim() ? "\n\n" : ""}# proofwright runs\n${WORK_DIR}/\n`, {
+    write(ignorePath, `${ignore.trimEnd()}${ignore.trim() ? "\n\n" : ""}# builtwright runs\n${WORK_DIR}/\n`, {
       overwrite: true,
     });
   }
@@ -212,7 +212,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     agentsPath,
     claudePath,
     ...hooks.map(hookPath),
-    join(gitRoot, ".github", "workflows", "proofwright.yml"),
+    join(gitRoot, ".github", "workflows", "builtwright.yml"),
   ];
   for (const path of shared.filter((path) => existsSync(path) && isIgnored(gitRoot, path))) {
     const file = toPosix(relative(root, path));
@@ -222,12 +222,12 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
   if (fresh && (await isUp(found.url))) {
     console.log(
-      `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in proofwright.config.ts, or the flows will test the wrong app.`,
+      `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in builtwright.config.ts, or the flows will test the wrong app.`,
     );
   }
 
   const missing = [
-    ...(found.hasProofwright ? [] : ["proofwright"]),
+    ...(found.hasBuiltWright ? [] : ["builtwright"]),
     ...(found.hasPlaywright ? [] : ["@playwright/test"]),
   ];
   if (options.install) {
@@ -252,8 +252,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
   console.log(`
 Done. Next:
-  1. npx proofwright run    run the starter flow in a real browser
-  2. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and ROADMAP.md, and write flows for this app's main journeys."
+  1. npx builtwright run    run the starter flow in a real browser
+  2. Ask your coding agent: "Set up builtwright: fill in PRODUCT.md and ROADMAP.md, and write flows for this app's main journeys."
   3. Commit. From then on, every change your agents make comes with a passing flow.
 `);
 }

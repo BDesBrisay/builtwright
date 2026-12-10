@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --no-install proofwright check --hook claude",
+            "command": "npx --no-install builtwright check --hook claude",
             "timeout": 300
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --no-install proofwright status"
+            "command": "npx --no-install builtwright status"
           }
         ]
       }

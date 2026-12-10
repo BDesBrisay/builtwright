@@ -13,13 +13,13 @@ export function git(cwd: string, args: string[]): string | undefined {
 const lines = (text: string | undefined) => (text ?? "").split("\n").filter(Boolean);
 
 /**
- * The commit this change branched from. `--base`, then `PROOFWRIGHT_BASE`, then the PR's base
+ * The commit this change branched from. `--base`, then `BUILTWRIGHT_BASE`, then the PR's base
  * branch in GitHub Actions, then the remote's default branch, then main or master.
  */
 function findBase(cwd: string, explicit?: string): { ref: string; sha: string } | undefined {
   const candidates = [
     explicit,
-    process.env.PROOFWRIGHT_BASE,
+    process.env.BUILTWRIGHT_BASE,
     process.env.GITHUB_BASE_REF && `origin/${process.env.GITHUB_BASE_REF}`,
     git(cwd, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"])?.trim(),
     "origin/main",
