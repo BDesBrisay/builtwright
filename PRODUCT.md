@@ -1,0 +1,127 @@
+# Proofwright
+
+The source of truth for what this product is, how it's built and how to run it. Read it before changing the code. When a change makes any part of it wrong, fix that part in the same change. The Behavior section at the end is generated from the flows in `flows/`, so it's always what the end-to-end tests prove.
+
+## What it is
+
+A command-line tool and test library for web apps that coding agents work on. It keeps three things in the app's repo: end-to-end browser tests shaped as user journeys (flows), a product description whose behavior section is generated from them, and a roadmap with a work log. Any agent can read those, pick the project up and prove its changes.
+
+## Direction
+
+- **Switching agents costs nothing.** Everything the next agent needs is in the repo, in plain markdown. Nothing depends on one vendor's memory.
+- **A pass means something.** Checks that can't fail get called out.
+- **Verification is quick enough to do every time.**
+- **Small and plain.** Prefer a file anyone can read to a feature, and a good default to a setting. It's Playwright underneath and doesn't hide that.
+
+## Users and roles
+
+Developers who build web apps with coding agents, and the agents themselves. The agents run most of the commands; people read `PRODUCT.md`, the work log and the evidence on pull requests.
+
+## Architecture
+
+- `src/config.ts` turns `proofwright.config.ts` into a Playwright config, and writes the one test file Playwright runs (`.proofwright/flows.spec.ts`, from `src/discover.ts`).
+- `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first.
+- `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.
+- `src/report/` is the Playwright reporter: the terminal output, `report.md`, screenshots and the timings that order the next run.
+- `src/spec.ts` and `src/meta.ts` generate and compare the Behavior section.
+- `src/cli/` has a file per command. `check.ts` is the guard that hooks and CI run; `handoff.ts` is `status` and `log`; `prove.ts` runs flows against the code from before a change.
+- `templates/` is what `init` writes into a project. `docs/` is the website, served from `main`.
+
+## Run it locally
+
+Node 22, Python 3 and Chromium (`npx playwright install chromium`). `npm ci`, then:
+
+- `npm run verify` runs lint, types, unit tests and the self-test.
+- `npm run build && npx proofwright run` runs the flows. They use the built CLI in `dist/`, so build first.
+
+`npx proofwright prove` can't test Proofwright's own changes: the old version it checks out isn't built.
+
+## Conventions
+
+- A change to `src/` or `templates/` comes with a flow change and a work-log entry.
+- Flows test the CLI by running it in a throwaway project (`flows/project.ts`). `selftest/run.mjs` drives the longer loop through hooks and CI.
+- Existing projects keep working: new behavior is opt-in, by a config value or by a file existing.
+- Comments say why. Messages tell an agent what to do next.
+
+<!-- proofwright:behavior:start -->
+
+## Behavior
+
+_Generated from the flows by `proofwright check`. Edit the flows, not this section._
+
+```
+cli  Use Proofwright in a project
+├─ handoff  Hand the project to another agent
+├─ own-servers  Run flows in parallel, each against its own server
+├─ prove  Prove that a flow tests the change
+├─ quick  Run the quick flows
+└─ weak-checks  Find checks that don't prove what they claim
+site  Open the website
+└─ copy-install  Copy the install command
+```
+
+### `cli`: Use Proofwright in a project
+
+A todo app with a few flows, each worker running its own copy of it.
+
+- `check` writes what the flows prove into PRODUCT.md
+
+### `cli/handoff`: Hand the project to another agent
+
+The roadmap and work log live in the repo, so any agent can read where the last one stopped and carry on.
+
+_Starts from `cli`._
+
+- a change without a work-log entry fails `check`
+- an entry that still has its TODO fails too, and a filled-in one passes
+- `status` tells the next agent the plan, the latest work and what isn't verified
+
+### `cli/own-servers`: Run flows in parallel, each against its own server
+
+With `{port}` in `app.url`, each worker starts its own copy of the app and signs in to it.
+
+_Starts from `cli`. Slow._
+
+- the setup signs in to every copy, and all the flows pass
+- two flows running at once don't see each other
+
+### `cli/prove`: Prove that a flow tests the change
+
+`prove` runs the changed flows against the app from before the change, where they should fail.
+
+_Starts from `cli`._
+
+- a flow that checks the change fails without it
+- a flow that only claims to check it is called out
+- the project is left as it was
+
+### `cli/quick`: Run the quick flows
+
+`run --quick` leaves out the flows marked `slow`, and whatever is under them.
+
+_Starts from `cli`._
+
+- a quick run skips the slow flow and says so
+- a full run includes it
+
+### `cli/weak-checks`: Find checks that don't prove what they claim
+
+_Starts from `cli`._
+
+- `check` names flows that do the same thing under different names
+- `run` names a check that passed without asserting anything
+
+### `site`: Open the website
+
+The website says what Proofwright is and how to install it.
+
+- the headline says it's browser tests for AI-written code
+- the install command is ready to copy
+
+### `site/copy-install`: Copy the install command
+
+_Starts from `site`._
+
+- the command is on the clipboard, and the page says so
+
+<!-- proofwright:behavior:end -->

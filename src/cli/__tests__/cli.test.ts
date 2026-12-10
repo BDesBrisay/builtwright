@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXCLUDE } from "../../config.js";
 import type { FlowMeta } from "../../meta.js";
-import { runCommandFor, scopeOf } from "../check.js";
+import { copies, runCommandFor, scopeOf } from "../check.js";
 import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
+import { entryFor } from "../handoff.js";
 import { upsertBlock, withHook } from "../init.js";
 
 describe("scopeOf", () => {
@@ -128,6 +129,40 @@ describe("withHook", () => {
         ],
       },
     });
+  });
+});
+
+describe("Claude Code's session start", () => {
+  it("prints the status once, next to the stop hook", () => {
+    const add = (config: unknown) =>
+      withHook(config, "claude", "npx proofwright check --hook claude", "npx proofwright status");
+    expect(add(add({})).hooks.SessionStart).toEqual([
+      { hooks: [{ type: "command", command: "npx proofwright status" }] },
+    ]);
+  });
+});
+
+describe("copies", () => {
+  const flow = (id: string, body: string, parent = "home") =>
+    ({ id, parent, body, subjects: [], checks: ["a claim"] }) as unknown as FlowMeta;
+
+  it("groups siblings that do the same thing, and leaves other flows alone", () => {
+    const flows = [flow("a", "x"), flow("b", "x"), flow("c", "y"), flow("d", "x", "settings")];
+    expect(copies(flows).map((group) => group.map((f) => f.id))).toEqual([["a", "b"]]);
+  });
+});
+
+describe("entryFor", () => {
+  const at = "2026-12-10T09:05";
+
+  it("names the file so entries sort by time", () => {
+    const entry = entryFor("Add search!", { note: "Done.", branch: "search", at });
+    expect(entry.file).toBe("2026-12-10-0905-add-search.md");
+    expect(entry.content).toBe("# Add search!\n\n_2026-12-10 09:05 UTC on `search`_\n\nDone.\n");
+  });
+
+  it("leaves a TODO when there's no note", () => {
+    expect(entryFor("Add search", { at }).content).toContain("<!-- TODO");
   });
 });
 

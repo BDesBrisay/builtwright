@@ -51,6 +51,7 @@ export function renderSpec(flows: readonly FlowMeta[]): string {
         : undefined,
       flow.tags.length ? `Tags: ${flow.tags.join(" ")}.` : undefined,
       flow.writes ? "Changes data." : undefined,
+      flow.slow ? "Slow." : undefined,
     ].filter(Boolean);
     if (facts.length) lines.push(`_${facts.join(" ")}_`, "");
     if (flow.checks.length) lines.push(...flow.checks.map((check) => `- ${check}`));
@@ -91,7 +92,7 @@ export type SpecFlow = Pick<FlowMeta, "id" | "title" | "description" | "checks">
 
 const HEADING_RE = /^### `([^`]+)`: (.*)$/;
 const NO_CHECKS = "- _No checks yet";
-const FACTS_RE = /^_(?:Starts from|Subjects:|Tags:|Changes data).*_$/;
+const FACTS_RE = /^_(?:Starts from|Subjects:|Tags:|Changes data|Slow).*_$/;
 
 /** Reads a generated section back, so a branch's behavior can be compared with its base's. */
 export function parseSpec(spec: string | undefined): SpecFlow[] {
@@ -110,7 +111,7 @@ export function parseSpec(spec: string | undefined): SpecFlow[] {
     const last = paragraphs.at(-1) ?? "";
     const checks = last.split("\n").every((line) => line.startsWith("- ")) ? (paragraphs.pop() ?? "") : "";
     const facts = FACTS_RE.test(paragraphs.at(-1) ?? "") ? (paragraphs.pop() ?? "") : "";
-    const subjects = facts.split("Subjects: ")[1]?.split(/ Tags: | Changes data\./)[0] ?? "";
+    const subjects = facts.split("Subjects: ")[1]?.split(/ Tags: | Changes data\.| Slow\./)[0] ?? "";
     return {
       id: heading[1]!,
       title: heading[2]!,

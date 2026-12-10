@@ -10,6 +10,7 @@ import {
   timeoutOf,
   writesOf,
 } from "../flow.js";
+import { flowTests } from "../register.js";
 
 const run = async () => {};
 const flow = (extra: Partial<Parameters<typeof defineFlow>[0]> = {}) =>
@@ -23,6 +24,21 @@ describe("defineFlow", () => {
     expect(() => defineFlow({ title: " ", run })).toThrow("needs a title");
     expect(() => flow({ tags: ["smoke"] })).toThrow("must start with @");
     expect(() => flow({ subjects: [{ name: "Bad Name" }] })).toThrow("kebab-case");
+  });
+});
+
+describe("flowTests", () => {
+  const entry = (id: string, extra = {}) => ({ id, file: `${id}.flow.ts`, module: { default: flow(extra) } });
+
+  it("starts the slowest tests first, then flows marked slow, then the rest in tree order", () => {
+    const entries = [entry("a"), entry("b"), entry("c", { slow: true }), entry("d"), entry("e")];
+    expect(flowTests(entries, ["e", "b"]).map((test) => test.title)).toEqual(["e", "b", "c", "a", "d"]);
+  });
+
+  it("tags everything under a slow flow as slow", () => {
+    const tests = flowTests([entry("a", { slow: true }), entry("a/b"), entry("c")]);
+    const slow = tests.filter((test) => test.details.tag?.includes("@slow")).map((test) => test.title);
+    expect(slow).toEqual(["a", "a/b"]);
   });
 });
 
