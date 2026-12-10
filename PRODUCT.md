@@ -1,4 +1,4 @@
-# Proofwright
+# BuiltWright
 
 The source of truth for what this product is, how it's built and how to run it. Read it before changing the code. When a change makes any part of it wrong, fix that part in the same change. The Behavior section at the end is generated from the flows in `flows/`, so it's always what the end-to-end tests prove.
 
@@ -19,7 +19,7 @@ Developers who build web apps with coding agents, and the agents themselves. The
 
 ## Architecture
 
-- `src/config.ts` turns `proofwright.config.ts` into a Playwright config, and writes the one test file Playwright runs (`.proofwright/flows.spec.ts`, from `src/discover.ts`).
+- `src/config.ts` turns `builtwright.config.ts` into a Playwright config, and writes the one test file Playwright runs (`.builtwright/flows.spec.ts`, from `src/discover.ts`).
 - `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first.
 - `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.
 - `src/report/` is the Playwright reporter: the terminal output, `report.md`, screenshots and the timings that order the next run.
@@ -32,9 +32,9 @@ Developers who build web apps with coding agents, and the agents themselves. The
 Node 22, Python 3 and Chromium (`npx playwright install chromium`). `npm ci`, then:
 
 - `npm run verify` runs lint, types, unit tests and the self-test.
-- `npm run build && npx proofwright run` runs the flows. They use the built CLI in `dist/`, so build first.
+- `npm run build && npx builtwright run` runs the flows. They use the built CLI in `dist/`, so build first.
 
-`npx proofwright prove` can't test Proofwright's own changes: the old version it checks out isn't built.
+`npx builtwright prove` can't test BuiltWright's own changes: the old version it checks out isn't built.
 
 ## Conventions
 
@@ -43,14 +43,14 @@ Node 22, Python 3 and Chromium (`npx playwright install chromium`). `npm ci`, th
 - Existing projects keep working: new behavior is opt-in, by a config value or by a file existing.
 - Comments say why. Messages tell an agent what to do next.
 
-<!-- proofwright:behavior:start -->
+<!-- builtwright:behavior:start -->
 
 ## Behavior
 
-_Generated from the flows by `proofwright check`. Edit the flows, not this section._
+_Generated from the flows by `builtwright check`. Edit the flows, not this section._
 
 ```
-cli  Use Proofwright in a project
+cli  Use BuiltWright in a project
 ├─ handoff  Hand the project to another agent
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
@@ -60,7 +60,7 @@ site  Open the website
 └─ copy-install  Copy the install command
 ```
 
-### `cli`: Use Proofwright in a project
+### `cli`: Use BuiltWright in a project
 
 A todo app with a few flows, each worker running its own copy of it.
 
@@ -113,7 +113,7 @@ _Starts from `cli`._
 
 ### `site`: Open the website
 
-The website says what Proofwright is and how to install it.
+The website says what BuiltWright is and how to install it.
 
 - the headline says it's browser tests for AI-written code
 - the install command is ready to copy
@@ -124,4 +124,4 @@ _Starts from `site`._
 
 - the command is on the clipboard, and the page says so
 
-<!-- proofwright:behavior:end -->
+<!-- builtwright:behavior:end -->

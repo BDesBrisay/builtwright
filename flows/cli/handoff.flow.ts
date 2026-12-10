@@ -1,4 +1,4 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 import type { Project } from "../project";
 
 export default defineFlow<{ project: Project }>({
@@ -16,7 +16,7 @@ export default defineFlow<{ project: Project }>({
     await check(
       "a change without a work-log entry fails `check`",
       async () => {
-        const { status, out } = await project.proofwright("check");
+        const { status, out } = await project.builtwright("check");
         expect(out).toContain("App code changed but the work log didn't");
         expect(status).toBe(1);
       },
@@ -25,23 +25,23 @@ export default defineFlow<{ project: Project }>({
     await check(
       "an entry that still has its TODO fails too, and a filled-in one passes",
       async () => {
-        await project.proofwright("log", "Rename the clear button");
-        expect((await project.proofwright("check")).out).toContain("still has its TODO");
+        await project.builtwright("log", "Rename the clear button");
+        expect((await project.builtwright("check")).out).toContain("still has its TODO");
         await project.git("clean", "-fdq", "worklog");
-        await project.proofwright(
+        await project.builtwright(
           "log",
           "Rename the clear button",
           "--note",
           "Shorter. The tooltip is left.",
         );
-        expect((await project.proofwright("check")).out).toContain("proofwright check passed");
+        expect((await project.builtwright("check")).out).toContain("builtwright check passed");
       },
       { shot: false },
     );
     await check(
       "`status` tells the next agent the plan, the latest work and what isn't verified",
       async () => {
-        const { out } = await project.proofwright("status");
+        const { out } = await project.builtwright("status");
         expect(out).toContain("On `feature`");
         expect(out).toContain("`app.mjs`");
         expect(out).toContain("These changes haven't been through a flow run yet.");

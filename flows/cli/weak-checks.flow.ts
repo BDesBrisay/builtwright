@@ -1,7 +1,7 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 import type { Project } from "../project";
 
-const flow = (title: string, name: string, body: string) => `import { defineFlow, expect } from "proofwright";
+const flow = (title: string, name: string, body: string) => `import { defineFlow, expect } from "builtwright";
 export default defineFlow({
   title: "${title}",
   run: async ({ page, check }) => {
@@ -20,7 +20,7 @@ export default defineFlow<{ project: Project }>({
     await check(
       "`check` names flows that do the same thing under different names",
       async () => {
-        const { out } = await project.proofwright("check");
+        const { out } = await project.builtwright("check");
         expect(out).toContain(
           "flows/todos/houses.flow.ts, flows/todos/trees.flow.ts do exactly the same thing under different names",
         );
@@ -30,7 +30,7 @@ export default defineFlow<{ project: Project }>({
     await check(
       "`run` names a check that passed without asserting anything",
       async () => {
-        const { out } = await project.proofwright("run", "todos/empty", "todos/trees");
+        const { out } = await project.builtwright("run", "todos/empty", "todos/trees");
         expect(out).toContain('The check "it works" passed without asserting anything');
         expect(out).not.toContain('"trees line the street" passed without');
       },

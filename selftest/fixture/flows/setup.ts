@@ -1,4 +1,4 @@
-import { defineSetup, expect } from "proofwright";
+import { defineSetup, expect } from "builtwright";
 
 export default defineSetup(async ({ page }) => {
   await page.goto("/login");

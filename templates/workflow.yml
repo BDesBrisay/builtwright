@@ -1,4 +1,4 @@
-name: proofwright
+name: builtwright
 
 on:
   pull_request:
@@ -24,30 +24,30 @@ jobs:
       - run: npx playwright install --with-deps chromium
 
       - name: Check flows, coverage and spec
-        run: npx proofwright check
+        run: npx builtwright check
 
       - name: Run every flow
         if: success() || failure()
-        run: npx proofwright run
+        run: npx builtwright run
 
       - name: Upload the evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: proofwright-report
-          path: {{dir}}/.proofwright/report
+          name: builtwright-report
+          path: {{dir}}/.builtwright/report
           if-no-files-found: ignore
 
       - name: Summarize the evidence
         id: summary
-        if: always() && github.event_name == 'pull_request' && hashFiles('{{dir}}/.proofwright/report/report.json') != ''
+        if: always() && github.event_name == 'pull_request' && hashFiles('{{dir}}/.builtwright/report/report.json') != ''
         run: |
-          npx proofwright report --summary > .proofwright/comment.md
-          echo "Screenshots, traces and the full report: [proofwright-report](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> .proofwright/comment.md
+          npx builtwright report --summary > .builtwright/comment.md
+          echo "Screenshots, traces and the full report: [builtwright-report](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> .builtwright/comment.md
 
       - name: Comment the evidence on the PR
         if: always() && steps.summary.outcome == 'success'
         uses: marocchino/sticky-pull-request-comment@v2
         with:
-          header: proofwright
-          path: {{dir}}/.proofwright/comment.md
+          header: builtwright
+          path: {{dir}}/.builtwright/comment.md
