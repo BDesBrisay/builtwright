@@ -1,54 +1,56 @@
-# BuiltWright
+<p align="center"><img src="docs/mark.svg" width="72" height="72" alt=""></p>
 
-[Project website](https://bdesbrisay.github.io/builtwright/) · [Release downloads](https://github.com/BDesBrisay/builtwright/releases) · [Contributing](CONTRIBUTING.md)
+<h1 align="center">BuiltWright</h1>
 
-**The verification layer for AI-written code.** Every change proves itself end to end in a real browser, and your product's source of truth stays up to date with it.
+<p align="center"><strong>Every change your agents make, logged and proven.</strong></p>
 
-Coding agents ship features fast, but "it compiles and the unit tests pass" isn't "it works", and nothing stops the next change from quietly breaking the last one. builtwright adds four things to any web app (React, Next.js, Vue, Svelte, Angular, plain HTML):
+<p align="center"><a href="https://bdesbrisay.github.io/builtwright/">Website</a> · <a href="https://www.npmjs.com/package/builtwright">npm</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
 
-1. **Flows**: Playwright tests shaped as a tree of user journeys. A flow is one file, and it starts where its parent ends.
-2. **`PRODUCT.md`**: the product's source of truth: what it is, how it's built, how to run it, and a **Behavior** section generated from the flows. When intended behavior changes, that section changes, so reviewers see it in the diff.
-3. **A guard that agents can't skip**: `builtwright check` fails when app code changes without a flow change. Agent stop hooks (Cursor, Claude Code) and CI run it, so new work comes with a new or updated flow, and old flows keep passing.
-4. **A work log any agent can pick up**: the roadmap and a log of what was done live in the repo, so you can switch between Claude Code, Cursor, Codex or anything else and the next one carries on. See [Switching agents](#switching-agents).
+BuiltWright keeps your product's spec, work log and browser tests in the repo. Any coding agent (Claude Code, Codex, Cursor, Copilot) can pick up where the last one stopped, and every change is proven in a real browser before it merges. It works with any web app: React, Next.js, Vue, Svelte, Angular or plain HTML.
 
-```
-flows/
-  home.flow.ts                    home              Open the store
-  home/
-    search.flow.ts                home/search       Search the catalog
-    search/
-      add-to-cart.flow.ts         home/search/add-to-cart
-      add-to-cart/
-        checkout.flow.ts          home/search/add-to-cart/checkout
-```
+| It adds                                 | What it's for                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PRODUCT.md`                            | What the product is, how it's built and run, and a Behavior section generated from the tests           |
+| `ROADMAP.md`, `worklog/`                | What's happening now and next, and what each change did, so you can switch agents mid-project          |
+| `flows/`                                | Playwright tests shaped as a tree of user journeys. Each flow starts where its parent ends             |
+| `AGENTS.md`, agent hooks, GitHub Action | The rules for agents, and `builtwright check`, which fails when app code changes without a test or log |
 
 ## Quick start
 
-From a web app with a `package.json`, install BuiltWright and its Playwright peer. Use Node 20.19 or later.
+**1. Install it** in your web app (Node 20.19 or later):
 
 ```bash
 npm install -D builtwright @playwright/test
 npx builtwright init
 ```
 
-`init` detects your framework, package manager and dev server, and writes:
+`init` detects your framework, package manager and dev server, writes the files above (plus `builtwright.config.ts` and a starter flow), adds hooks for Cursor and Claude Code and a GitHub Actions workflow, and downloads Chromium.
 
-| File                                                 | What it's for                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| `builtwright.config.ts`                              | How to start the app, and which files count as app code                    |
-| `flows/home.flow.ts`                                 | A starter flow                                                             |
-| `flows/AGENTS.md`                                    | How to write good flows, for agents and people                             |
-| `PRODUCT.md`                                         | The source of truth, with TODO sections and the generated Behavior section |
-| `ROADMAP.md`, `worklog/`                             | Where the project is going, and what each change did                       |
-| `AGENTS.md` (and `CLAUDE.md` if you use Claude Code) | The rule: every change ships with a passing flow                           |
-| `.cursor/hooks.json`, `.claude/settings.json`        | Hooks: `status` when Claude Code starts, `check` before an agent finishes  |
-| `.github/workflows/builtwright.yml`                  | CI: check, run every flow, comment the results on the PR                   |
-
-It also installs `builtwright` and `@playwright/test` and downloads Chromium. Then ask your coding agent:
+**2. Ask your coding agent:**
 
 > Set up builtwright: fill in PRODUCT.md and write flows for this app's main journeys.
 
-From then on, every feature request goes through the loop below without anyone asking for it.
+**3. Keep building.** That's the whole setup. `AGENTS.md` tells every agent how to work, so each task comes with a test and a log entry without you asking. When you switch agents, the next one runs `npx builtwright status` and carries on.
+
+## For agents
+
+`init` puts these instructions in `AGENTS.md`, and `CLAUDE.md` imports them. In short, for every task that changes the app:
+
+1. `npx builtwright status`: read where the project stands, the roadmap, recent work and what the product is.
+2. Change the app, and add or update the flow in `flows/` that proves the change.
+3. `npx builtwright run`: run the affected flows in a real browser. Fix the app or flow until they pass, and never weaken a check to get a pass.
+4. `npx builtwright log "<what you did>"`: write down what changed and why, what didn't work, and what's left.
+5. `npx builtwright check`: update the spec and confirm nothing was skipped. Put `npx builtwright report --summary` in your reply.
+
+To have every agent use BuiltWright in all your projects, add this to your global agent instructions (for example `~/.codex/AGENTS.md`, imported from `~/.claude/CLAUDE.md`):
+
+```md
+## BuiltWright
+
+In web app projects, use BuiltWright: `npm i -D builtwright @playwright/test`, then `npx builtwright init`.
+In a project that has it, start with `npx builtwright status`, prove each change with a flow,
+run `npx builtwright run`, record it with `npx builtwright log "<what you did>"`, and finish with `npx builtwright check`.
+```
 
 ## The loop
 
