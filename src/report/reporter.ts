@@ -12,7 +12,7 @@ import type {
   TestResult,
   TestStep,
 } from "@playwright/test/reporter";
-import { BEHAVIOR_FILE } from "../config.js";
+import { BEHAVIOR_FILE, DURATIONS_FILE } from "../config.js";
 import { CHECK_PREFIX, NOTE, SHOT_TYPE, slug } from "../context.js";
 import { TAG } from "../flow.js";
 import { ANNOTATION } from "../register.js";
@@ -47,6 +47,22 @@ const flowIdOf = (tags: readonly string[]) =>
     .map((tag) => tag.slice(TAG.FLOW.length))
     .sort((a, b) => b.split("/").length - a.split("/").length)[0];
 
+/** A flow slower than this should be left out of quick runs. */
+const SUGGEST_SLOW_MS = 20_000;
+
+/** An `expect`, or waiting for something to happen: either fails when the claim isn't true. */
+const asserts = (step: TestStep): boolean =>
+  step.category === "expect" || /\bwait(?!.*timeout)/i.test(step.title) || step.steps.some(asserts);
+
+const checksWithoutAssertions = (steps: readonly TestStep[]): string[] =>
+  steps.flatMap((step) =>
+    step.title.startsWith(CHECK_PREFIX)
+      ? step.error || step.steps.some(asserts)
+        ? []
+        : [step.title.slice(CHECK_PREFIX.length)]
+      : checksWithoutAssertions(step.steps),
+  );
+
 const isFinal = (test: TestCase, result: TestResult) =>
   result.status === "skipped" || result.status === test.expectedStatus || result.retry >= test.retries;
 
@@ -77,6 +93,7 @@ export default class ProofwrightReporter implements Reporter {
   private baseURL = "";
   private shotCount = 0;
   private errorCount = 0;
+  private readonly warnings = new Set<string>();
   /** Flows whose own test is in this run, so a descendant failing in one needn't repeat its error. */
   private readonly flowsInRun = new Set<string>();
 
@@ -90,7 +107,10 @@ export default class ProofwrightReporter implements Reporter {
 
   onBegin(config: FullConfig, suite: Suite): void {
     this.startedAt = new Date();
-    this.baseURL = String(config.projects.at(-1)?.use?.baseURL ?? "");
+    const project = config.projects.at(-1);
+    this.baseURL = project?.metadata.app
+      ? "a copy of the app per worker"
+      : String(project?.use?.baseURL ?? "");
     rmSync(this.outputDir, { recursive: true, force: true });
     mkdirSync(join(this.outputDir, SHOTS_DIR), { recursive: true });
     for (const test of suite.allTests()) {
@@ -152,6 +172,15 @@ export default class ProofwrightReporter implements Reporter {
       steps,
     };
     this.results.set(test.id, flow);
+    for (const check of checksWithoutAssertions(result.steps)) {
+      this.warnings.add(`The check "${check}" passed without asserting anything, so it proves nothing.`);
+    }
+    const ownMs = failedAt < 0 ? (steps.at(-1)?.durationMs ?? 0) : 0;
+    if (ownMs >= SUGGEST_SLOW_MS && !test.tags.includes(TAG.SLOW)) {
+      this.warnings.add(
+        `${flow.file} took ${seconds(ownMs)}. Add \`slow: true\` to it so \`run --quick\` skips it.`,
+      );
+    }
     this.print(flow, result);
   }
 
@@ -197,6 +226,16 @@ export default class ProofwrightReporter implements Reporter {
     };
   }
 
+  /** The next run starts the slowest tests first. */
+  private saveDurations(): void {
+    const file = join(dirname(this.outputDir), DURATIONS_FILE);
+    const known = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    for (const flow of this.results.values()) {
+      if (flow.outcome === "expected" && flow.status !== "skipped") known[flow.title] = flow.durationMs;
+    }
+    writeFileSync(file, `${JSON.stringify(known, null, 2)}\n`);
+  }
+
   onEnd(result: FullResult): void {
     const report: FlowReport = {
       startedAt: this.startedAt.toISOString(),
@@ -213,6 +252,8 @@ export default class ProofwrightReporter implements Reporter {
       console.log("No flows ran. Fix the error above.");
       return;
     }
+    this.saveDurations();
+    for (const warning of this.warnings) console.log(`\n! ${warning}`);
     console.log(`\n${summaryLine(report)}`);
     console.log(`Evidence: ${shown(markdown)}`);
   }

@@ -7,9 +7,11 @@ import { renderMarkdown } from "../report/markdown.js";
 import { behaviorNear, REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
 import { check } from "./check.js";
+import { log, status } from "./handoff.js";
 import { runHook } from "./hooks.js";
 import { type Hook, init } from "./init.js";
-import { findProject, UserError } from "./project.js";
+import { findProject, shown, UserError } from "./project.js";
+import { prove } from "./prove.js";
 import { run } from "./run.js";
 
 const USAGE = `proofwright: end-to-end flows and a living product spec, for every change.
@@ -19,12 +21,18 @@ Usage: npx proofwright <command>
   init                     Set up flows, PRODUCT.md, agent instructions, hooks and CI
       [--no-install] [--no-ci] [--hooks cursor,claude|none] [--force]
   run [flow...]            Run flows and everything under them (all by default)
-      [--subject name] [--grep re] [--headed] [--ui] [--read-only]
+      [--quick] [--subject name] [--grep re] [--headed] [--ui] [--read-only]
       [--base-url url] [-- playwright args]
   check                    Verify flows load, PRODUCT.md's spec is current, and app
       [--base ref] [--ci]  changes come with flow changes. Updates the spec locally.
       [--hook cursor|claude]  The base defaults to $PROOFWRIGHT_BASE, the PR's base
                            branch in CI, then origin/HEAD, main or master.
+  prove                    Run the changed flows against the app from before the change,
+      [--base ref]         where a flow that proves the change should fail
+  status                   Print what the next agent needs: where the project stands, the
+                           roadmap, recent work and what the product is
+  log <what you did>       Add an entry to the work log
+      [--note text]        What to say in it, instead of filling in the file
   report                   Print the last run's evidence as markdown, for a PR
       [--summary]          Just the verdict and table, for a chat reply
       [--image-base url]   Prefix screenshot links, e.g. where CI uploaded them
@@ -51,6 +59,8 @@ async function main(argv: string[]): Promise<number> {
       subject: { type: "string" },
       grep: { type: "string" },
       headed: { type: "boolean", default: false },
+      quick: { type: "boolean", default: false },
+      note: { type: "string" },
       ui: { type: "boolean", default: false },
       "read-only": { type: "boolean", default: false },
       "base-url": { type: "string" },
@@ -97,9 +107,23 @@ async function main(argv: string[]): Promise<number> {
       headed: values.headed,
       ui: values.ui,
       readOnly: values["read-only"],
+      quick: values.quick,
       baseUrl: values["base-url"],
       rest: dashDash < 0 ? [] : argv.slice(dashDash + 1),
     });
+  }
+
+  if (command === "prove") return prove(project, { base: values.base });
+
+  if (command === "status") {
+    process.stdout.write(status(project));
+    return 0;
+  }
+
+  if (command === "log") {
+    const file = shown(log(project.root, targets.join(" "), values.note));
+    console.log(values.note ? `Wrote ${file}.` : `Fill in ${file}, and bring ROADMAP.md up to date.`);
+    return 0;
   }
 
   if (command === "check") {
