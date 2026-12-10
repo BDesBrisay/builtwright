@@ -150,7 +150,10 @@ export default class BuiltWrightReporter implements Reporter {
       return;
     }
     const annotation = (type: string) => test.annotations.find((note) => note.type === type)?.description;
-    const chain = annotation(ANNOTATION.CHAIN)?.split(" ") ?? [flowId];
+    const fullChain = annotation(ANNOTATION.CHAIN)?.split(" ") ?? [flowId];
+    // A test that started from a checkpoint has one step for it, then the flows after it.
+    const restored = result.annotations.find((note) => note.type === ANNOTATION.RESTORED)?.description;
+    const chain = restored ? fullChain.slice(Math.max(0, fullChain.indexOf(restored))) : fullChain;
     const steps = result.steps
       .filter((step) => step.category === "test.step")
       .map((step, i, all) => this.step(step, i === all.length - 1 && i === chain.length - 1));

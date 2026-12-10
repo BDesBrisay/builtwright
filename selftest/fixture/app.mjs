@@ -1,4 +1,5 @@
 // A tiny todo app with sign-in, for the self-test. No dependencies.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? 4319);
@@ -28,35 +29,8 @@ const todos = (list) =>
   <ul aria-label="Todos"></ul>
   <p role="status" id="count"></p>
   <button id="clear">Clear completed</button>
-  <script>
-    const list = ${JSON.stringify(list)};
-    const key = "todos:" + list;
-    const load = () => JSON.parse(localStorage.getItem(key) || "[]");
-    const save = (items) => { localStorage.setItem(key, JSON.stringify(items)); render(); };
-    function render() {
-      const items = load();
-      const ul = document.querySelector("ul");
-      ul.innerHTML = "";
-      items.forEach((item, i) => {
-        const li = document.createElement("li");
-        li.className = item.done ? "done" : "";
-        li.innerHTML = '<label><input type="checkbox"' + (item.done ? " checked" : "") + '> <span></span></label>';
-        li.querySelector("span").textContent = item.text;
-        li.querySelector("input").onchange = () => { items[i].done = !items[i].done; save(items); };
-        ul.append(li);
-      });
-      const left = list === "legacy" ? 0 : items.filter((item) => !item.done).length;
-      document.querySelector("#count").textContent = left + (left === 1 ? " item left" : " items left");
-    }
-    document.querySelector("#new").onsubmit = (event) => {
-      event.preventDefault();
-      const input = event.target.querySelector("input");
-      if (input.value.trim()) save([...load(), { text: input.value.trim(), done: false }]);
-      input.value = "";
-    };
-    document.querySelector("#clear").onclick = () => save(load().filter((item) => !item.done));
-    render();
-  </script>`,
+  <script>const list = ${JSON.stringify(list)};</script>
+  <script src="/todos.js"></script>`,
   );
 
 createServer((req, res) => {
@@ -70,6 +44,11 @@ createServer((req, res) => {
     return send(303, "", { location: "/todos", "set-cookie": "session=1; Path=/" });
   }
   if (url.pathname === "/login") return send(200, login);
+  if (url.pathname === "/todos.js") {
+    return send(200, readFileSync(new URL("./todos.js", import.meta.url)), {
+      "content-type": "text/javascript",
+    });
+  }
   if (url.pathname === "/" || url.pathname === "/todos") {
     if (!signedIn) return send(303, "", { location: "/login" });
     return send(200, todos(url.searchParams.get("list") ?? "inbox"));

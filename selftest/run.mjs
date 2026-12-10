@@ -65,7 +65,7 @@ try {
   assert.match(md, /!\[the counter shows 0 items left\]\(shots\/\d+-the-counter-shows-0-items-left\.png\)/);
 
   step("a regression names the failing check, and children name the ancestor");
-  const appFile = join(dir, "app.mjs");
+  const appFile = join(dir, "todos.js");
   const appSource = readFileSync(appFile, "utf8");
   writeFileSync(appFile, appSource.replace("!item.done).length", "!item.done).length * 2"));
   result = pw("run", "todos/add", "--subject", "work");
@@ -85,7 +85,7 @@ try {
   assert.equal(result.out.match(/ at check /g)?.length, 1, "descendants don't repeat the ancestor's error");
 
   step("run --read-only skips writes");
-  result = pw("run", "--read-only");
+  result = pw("run", "--all", "--read-only");
   assert.equal(result.status, 0, result.out);
   assert.equal(outcomes()["todos/add/clear [work]"], "skipped");
 
@@ -185,7 +185,7 @@ try {
     join(dir, "flows/todos/broken.flow.ts"),
     'import { defineFlow } from "builtwright";\n\nexport default defineFlow({ title: "", run: async () => {} });\n',
   );
-  result = pw("run");
+  result = pw("run", "--all");
   assert.equal(result.status, 1);
   assert.match(result.out, /A flow needs a title\n {2}at flows\/todos\/broken\.flow\.ts:3/);
   assert.match(result.out, /No flows ran\. Fix the error above\./);
@@ -204,6 +204,60 @@ try {
     /type errors[\s\S]*flows\/todos\/dynamic\.flow\.ts:2 Type 'number' is not assignable/,
   );
   rmSync(join(dir, "flows/todos/dynamic.flow.ts"));
+
+  step("run with no flows named runs only what the changes affect");
+  assert.equal(pw("run", "--all").status, 0);
+  result = pw("run");
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.out, /Nothing to run: no test runs the code that changed since the last run/);
+  const todosJs = join(dir, "todos.js");
+  const todosSource = readFileSync(todosJs, "utf8");
+  writeFileSync(
+    todosJs,
+    todosSource.replace(
+      "save(load().filter((item) => !item.done));",
+      "save(load().filter((item) => item.done !== true));",
+    ),
+  );
+  result = pw("run");
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.out, /Affected: 2 of 6 tests/);
+  assert.deepEqual(Object.keys(outcomes()).sort(), ["todos/add [work]", "todos/add/clear [work]"]);
+  result = pw("run");
+  assert.match(result.out, /Nothing to run/, "a passing run is the new baseline");
+  writeFileSync(todosJs, todosSource.replace('" items left"', '" items to go"'));
+  result = pw("run");
+  assert.equal(result.status, 1, result.out);
+  assert.ok(Object.keys(outcomes()).length >= 5, "a change every test runs picks them all");
+  writeFileSync(todosJs, todosSource);
+  result = pw("run");
+  assert.equal(result.status, 0, result.out);
+  assert.match(pw("run").out, /Nothing to run/, "fixed failures leave nothing to rerun");
+  const serverSource = readFileSync(join(dir, "app.mjs"), "utf8");
+  writeFileSync(join(dir, "app.mjs"), `${serverSource}// A server-side change\n`);
+  result = pw("run");
+  assert.match(result.out, /Running every test: app\.mjs changed, and no test loads it in the browser/);
+  writeFileSync(join(dir, "app.mjs"), serverSource);
+
+  step("a checkpoint lets children start where their parent left off");
+  const addFlowFile = join(dir, "flows/todos/add.flow.ts");
+  const addFlowSource = readFileSync(addFlowFile, "utf8");
+  writeFileSync(
+    addFlowFile,
+    addFlowSource.replace('title: "Add a todo",', 'title: "Add a todo",\n  checkpoint: true,'),
+  );
+  assert.equal(pw("run", "--all").status, 0);
+  result = pw("run", "--all");
+  assert.equal(result.status, 0, result.out);
+  const started = (title) => report().flows.find((flow) => flow.title === title).steps[0].title;
+  assert.equal(started("todos/add/complete [work]"), "Add a todo (from checkpoint)");
+  assert.equal(started("todos/add/clear [work]"), "Add a todo (from checkpoint)");
+  assert.equal(started("todos/add [work]"), "Open a todo list", "the flow itself always replays");
+  assert.match(
+    readFileSync(join(dir, ".builtwright/report/report.md"), "utf8"),
+    /Completing "Write the release notes"/,
+  );
+  writeFileSync(addFlowFile, addFlowSource);
 
   console.log("\nselftest passed");
 } finally {
