@@ -50,8 +50,9 @@ The spec is read from the source, so write each `check("...")` name as a plain s
 
 - **One behavior per flow.** Shared setup goes in the parent, not copied between siblings. If two flows start the same way, give them a common parent.
 - **Check what the user would notice**: the text, the count, the new row, the URL, the downloaded file. A flow without a check proves only that the clicks didn't throw.
+- **Make a check prove its own name.** "The total includes tax" has to assert the total. If it would still pass with the feature removed, it proves nothing: `npx proofwright prove` runs your changed flows without your change, and they should fail. For a claim about how something looks that no text or role shows, `expect(locator).toHaveScreenshot()` compares pictures.
 - **Locate like a user**: `getByRole`, `getByLabel`, `getByText`, `getByPlaceholder`. Use `getByTestId` only when nothing user-visible is stable. Never CSS classes or nth-child.
-- **Never sleep.** `expect` retries until its timeout. Give slow things a longer `timeout`, or set the flow's `timeout` (ms).
+- **Never sleep.** `expect` retries until its timeout. Give slow things a longer `timeout`, or set the flow's `timeout` (ms). Mark a flow that takes over 20 seconds `slow: true`; `run --quick` skips it.
 - **Make it repeatable.** Use data the flow creates itself, or seeded records named in `PRODUCT.md`. Don't depend on another test having run first.
 - **Stay inside the app.** For a link to another site, check its `href` rather than loading the site. Stub third-party APIs with `page.route("https://api.example.com/**", (route) => route.fulfill({ json: { ok: true } }))`.
 - **Read what's already here first.** Extend the existing tree instead of starting a parallel one.

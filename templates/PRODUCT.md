@@ -6,6 +6,10 @@ The source of truth for what this product is, how it's built and how to run it. 
 
 <!-- TODO: One paragraph: what the product does, and for whom. -->
 
+## Direction
+
+<!-- TODO: Where the product is headed, what makes a change a good one, and what it should never become. -->
+
 ## Users and roles
 
 <!-- TODO: Who uses it, and what each role can do. -->

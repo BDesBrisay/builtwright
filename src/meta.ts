@@ -1,4 +1,4 @@
-import { type FlowNode, subjectsOf, writesOf } from "./flow.js";
+import { type FlowNode, slowOf, subjectsOf, writesOf } from "./flow.js";
 
 /** What the spec and `check` know about a flow, without running it. */
 export type FlowMeta = {
@@ -9,10 +9,13 @@ export type FlowMeta = {
   description?: string;
   tags: string[];
   writes: boolean;
+  slow: boolean;
   subjects: { name: string; note?: string; expectFail?: string }[];
   checks: string[];
   /** `check(...)` calls whose name isn't plain text, such as `${name} works`, so the spec can't show them. */
   dynamicChecks: number;
+  /** What the flow does, without what it calls its checks: two equal bodies prove the same thing. */
+  body: string;
 };
 
 const LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\]|\\.)*\x60`;
@@ -46,9 +49,17 @@ export function checksIn(source: string): { names: string[]; dynamic: number } {
   return { names, dynamic: source.match(DYNAMIC_CHECK_RE)?.length ?? 0 };
 }
 
+/** Check names, timeouts and whitespace don't change what a flow proves. */
+const bodyOf = (source: string) =>
+  source
+    .replace(CHECK_RE, "check(")
+    .replace(/\btimeout:\s*[\d_]+/g, "timeout")
+    .replace(/\s+/g, "");
+
 export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {
   return nodes.map((node) => {
-    const checks = checksIn(node.flow.run.toString());
+    const source = node.flow.run.toString();
+    const checks = checksIn(source);
     return {
       id: node.id,
       ...(node.parent ? { parent: node.parent.id } : {}),
@@ -57,6 +68,7 @@ export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {
       ...(node.flow.description ? { description: node.flow.description } : {}),
       tags: node.flow.tags,
       writes: writesOf(node),
+      slow: slowOf(node),
       subjects: subjectsOf(node)
         .filter((subject) => subject.name)
         .map(({ name, note, expectFail }) => ({
@@ -66,6 +78,7 @@ export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {
         })),
       checks: checks.names,
       dynamicChecks: checks.dynamic,
+      body: bodyOf(source),
     };
   });
 }

@@ -2,11 +2,14 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isUp } from "../app.js";
 import { WORK_DIR } from "../config.js";
 import { toPosix } from "../discover.js";
 import { renderSpec, upsertSpec } from "../spec.js";
+import { WORKLOG_DIR } from "./check.js";
 import { detect, installCommand } from "./detect.js";
 import { git } from "./git.js";
+import { entryFor, ROADMAP_FILE } from "./handoff.js";
 import { CONFIG_NAMES, UserError } from "./project.js";
 
 const TEMPLATES = fileURLToPath(new URL("../../templates/", import.meta.url));
@@ -33,8 +36,11 @@ export function upsertBlock(content: string, block: string): string {
   return content.trim() ? `${content.trimEnd()}\n\n${block.trim()}\n` : `${block.trim()}\n`;
 }
 
-/** Adds a hook command to a hooks JSON object without touching the others. */
-export function withHook(config: any, hook: Hook, command: string): any {
+/**
+ * Adds a stop hook to a hooks JSON object without touching the others. In Claude Code, `onStart`
+ * runs when a session starts, and its output is the first thing the agent reads.
+ */
+export function withHook(config: any, hook: Hook, command: string, onStart?: string): any {
   const next = structuredClone(config ?? {});
   if (hook === "cursor") {
     next.version ??= 1;
@@ -49,6 +55,12 @@ export function withHook(config: any, hook: Hook, command: string): any {
       (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("proofwright")),
     );
     next.hooks.Stop = [...stop, { hooks: [{ type: "command", command, timeout: 300 }] }];
+    if (onStart) {
+      const start = (next.hooks.SessionStart ?? []).filter(
+        (group: any) => !group.hooks?.some((entry: any) => String(entry.command).includes("proofwright")),
+      );
+      next.hooks.SessionStart = [...start, { hooks: [{ type: "command", command: onStart }] }];
+    }
   }
   return next;
 }
@@ -61,16 +73,6 @@ export type InitOptions = {
 };
 
 const isIgnored = (gitRoot: string, path: string) => git(gitRoot, ["check-ignore", "-q", path]) !== undefined;
-
-/** Whether anything answers at `url`. */
-export async function isUp(url: string): Promise<boolean> {
-  try {
-    await fetch(url, { signal: AbortSignal.timeout(1500), redirect: "manual" });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function init(root: string, options: InitOptions): Promise<void> {
   if (!existsSync(join(root, "package.json"))) {
@@ -123,6 +125,14 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     write(productPath, withSpec, { overwrite: true });
   }
 
+  write(join(root, ROADMAP_FILE), template("ROADMAP.md", {}));
+  if (!existsSync(join(root, WORKLOG_DIR))) {
+    const entry = entryFor("Set up proofwright", {
+      note: "Added the config, a starter flow, the roadmap and this work log.",
+    });
+    write(join(root, WORKLOG_DIR, entry.file), entry.content);
+  }
+
   const block = template("agents-block.md", {
     where: dir === "." ? "" : ` The app lives in \`${dir}/\`; run the commands below from there.`,
     prefix,
@@ -145,10 +155,14 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   for (const hook of hooks) {
     const path = hookPath(hook);
     const current = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-    const command = `${cd}npx --no-install proofwright check --hook ${hook}`;
-    write(path, `${JSON.stringify(withHook(current, hook, command), null, 2)}\n`, {
-      overwrite: true,
-    });
+    const cli = `${cd}npx --no-install proofwright`;
+    write(
+      path,
+      `${JSON.stringify(withHook(current, hook, `${cli} check --hook ${hook}`, `${cli} status`), null, 2)}\n`,
+      {
+        overwrite: true,
+      },
+    );
   }
 
   if (options.ci) {
@@ -239,7 +253,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   console.log(`
 Done. Next:
   1. npx proofwright run    run the starter flow in a real browser
-  2. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and write flows for this app's main journeys."
+  2. Ask your coding agent: "Set up proofwright: fill in PRODUCT.md and ROADMAP.md, and write flows for this app's main journeys."
   3. Commit. From then on, every change your agents make comes with a passing flow.
 `);
 }

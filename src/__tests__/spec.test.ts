@@ -17,6 +17,8 @@ const meta = (id: string, extra: Partial<FlowMeta> = {}): FlowMeta => ({
   title: `Title of ${id}`,
   tags: [],
   writes: false,
+  slow: false,
+  body: id,
   subjects: [],
   checks: [],
   dynamicChecks: 0,

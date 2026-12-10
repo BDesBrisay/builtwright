@@ -13,15 +13,20 @@ export function defineSetup(run: (args: { page: Page }) => Promise<void>): Setup
   return { [SETUP]: true, run };
 }
 
+export function findSetup(file: string, module: Record<string, unknown>): Setup {
+  const setup = [module.default, (module.default as any)?.default].find(
+    (candidate): candidate is Setup => (candidate as Setup | undefined)?.[SETUP] === true,
+  );
+  if (!setup) throw new Error(`${file} must \`export default defineSetup(async ({ page }) => { ... })\``);
+  return setup;
+}
+
 /** The setup test; the generated setup entry declares it. */
 export function setupTest(
   file: string,
   module: Record<string, unknown>,
 ): { title: string; body: (args: PlaywrightTestArgs) => Promise<void> } {
-  const setup = [module.default, (module.default as any)?.default].find(
-    (candidate): candidate is Setup => (candidate as Setup | undefined)?.[SETUP] === true,
-  );
-  if (!setup) throw new Error(`${file} must \`export default defineSetup(async ({ page }) => { ... })\``);
+  const setup = findSetup(file, module);
   return {
     title: `setup (${file})`,
     body: async ({ page }) => {
