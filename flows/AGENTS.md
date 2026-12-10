@@ -13,13 +13,13 @@ flows/
 ```
 
 - A flow's **id** is its path without `.flow.ts`. Its **parent** is the flow file of the folder it sits in: `home/search.flow.ts` starts from `home.flow.ts`. A folder without its own flow only groups.
-- `npx proofwright run home/search` runs `home/search` and everything under it. Each test replays its chain from the root (`home`, then `home/search`), then checks its own behavior.
+- `npx builtwright run home/search` runs `home/search` and everything under it. Each test replays its chain from the root (`home`, then `home/search`), then checks its own behavior.
 - The flows are the spec. Each flow's title, description and check names are generated into the Behavior section of `PRODUCT.md`, so write them for a reader who doesn't know the code.
 
 ## A flow
 
 ```ts
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 
 export default defineFlow({
   title: "Add an item to the cart",
@@ -49,13 +49,13 @@ The spec is read from the source, so write each `check("...")` name as a plain s
 
 - **One behavior per flow.** Shared setup goes in the parent, not copied between siblings. If two flows start the same way, give them a common parent.
 - **Check what the user would notice**: the text, the count, the new row, the URL, the downloaded file. A flow without a check proves only that the clicks didn't throw.
-- **Make a check prove its own name.** "The total includes tax" has to assert the total. If it would still pass with the feature removed, it proves nothing: `npx proofwright prove` runs your changed flows without your change, and they should fail. For a claim about how something looks that no text or role shows, `expect(locator).toHaveScreenshot()` compares pictures.
+- **Make a check prove its own name.** "The total includes tax" has to assert the total. If it would still pass with the feature removed, it proves nothing: `npx builtwright prove` runs your changed flows without your change, and they should fail. For a claim about how something looks that no text or role shows, `expect(locator).toHaveScreenshot()` compares pictures.
 - **Locate like a user**: `getByRole`, `getByLabel`, `getByText`, `getByPlaceholder`. Use `getByTestId` only when nothing user-visible is stable. Never CSS classes or nth-child.
 - **Never sleep.** `expect` retries until its timeout. Give slow things a longer `timeout`, or set the flow's `timeout` (ms). Mark a flow that takes over 20 seconds `slow: true`; `run --quick` skips it.
 - **Make it repeatable.** Use data the flow creates itself, or seeded records named in `PRODUCT.md`. Don't depend on another test having run first.
 - **Stay inside the app.** For a link to another site, check its `href` rather than loading the site. Stub third-party APIs with `page.route("https://api.example.com/**", (route) => route.fulfill({ json: { ok: true } }))`.
 - **Read what's already here first.** Extend the existing tree instead of starting a parallel one.
-- **Keep them type-clean.** Playwright runs flows without type-checking them, so `npx proofwright check` does, and warns about errors.
+- **Keep them type-clean.** Playwright runs flows without type-checking them, so `npx builtwright check` does, and warns about errors.
 
 ## Subjects
 
@@ -86,10 +86,10 @@ The `expectFail` test passes only while this flow's own steps still fail on that
 
 ## Signing in
 
-When most flows need a signed-in user, sign in once instead of in every chain. Set `setup: "flows/setup.ts"` in `proofwright.config.ts`, and in that file:
+When most flows need a signed-in user, sign in once instead of in every chain. Set `setup: "flows/setup.ts"` in `builtwright.config.ts`, and in that file:
 
 ```ts
-import { defineSetup } from "proofwright";
+import { defineSetup } from "builtwright";
 
 export default defineSetup(async ({ page }) => {
   await page.goto("/login");
@@ -100,11 +100,11 @@ export default defineSetup(async ({ page }) => {
 });
 ```
 
-Every flow then starts signed in. Flows that change shared data get `writes: true`; `npx proofwright run --read-only` skips them.
+Every flow then starts signed in. Flows that change shared data get `writes: true`; `npx builtwright run --read-only` skips them.
 
 ## When a flow fails
 
-1. Read the output of `npx proofwright run`. For each failure it names the check that failed, what was expected and what the page showed, the failure screenshot, and the command that opens the trace. A test that says "failed in `home/search`" broke in that ancestor: fix that one first. The full evidence is in `.proofwright/report/report.md`.
+1. Read the output of `npx builtwright run`. For each failure it names the check that failed, what was expected and what the page showed, the failure screenshot, and the command that opens the trace. A test that says "failed in `home/search`" broke in that ancestor: fix that one first. The full evidence is in `.builtwright/report/report.md`.
 2. Decide which side is wrong:
    - **The app regressed**: the behavior the check describes is broken. Fix the app, not the flow.
    - **The behavior changed on purpose**: update the flow's checks, title and description to describe the new behavior. The spec diff in `PRODUCT.md` then shows reviewers what changed.
@@ -117,4 +117,4 @@ Every flow then starts signed in. Flows that change shared data get `writes: tru
 1. Read the app's routes and main screens, and fill in the TODO sections of `PRODUCT.md`.
 2. List the journeys that matter most: the core task first, then whatever else users rely on, such as signing in, creating and editing records, settings and billing. A small app might have only a home page and a few things to do on it; that's a root flow and a few children.
 3. Make the tree: one root per entry point, one child per step that builds on it. Start with the five to ten flows that would hurt most if they broke, then grow it with every change.
-4. `npx proofwright run`, then `npx proofwright check`.
+4. `npx builtwright run`, then `npx builtwright check`.

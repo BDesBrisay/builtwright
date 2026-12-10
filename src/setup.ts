@@ -1,6 +1,6 @@
 import { type Page, type PlaywrightTestArgs, test } from "@playwright/test";
 
-const SETUP = Symbol.for("proofwright.setup");
+const SETUP = Symbol.for("builtwright.setup");
 
 export type Setup = { readonly [SETUP]: true; run: (args: { page: Page }) => Promise<void> };
 

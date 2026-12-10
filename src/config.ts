@@ -6,7 +6,7 @@ import { type AppCopy, PORT_MARK } from "./app.js";
 import { discoverFlows, entrySource, setupEntrySource, writeIfChanged } from "./discover.js";
 import { READ_ONLY_ENV } from "./register.js";
 
-export type ProofwrightOptions = {
+export type BuiltWrightOptions = {
   /** How to start the app. Leave `command` out when something else starts it. */
   app?: {
     /** Starts the app, e.g. `npm run dev`. Reused when the app is already up. */
@@ -36,7 +36,7 @@ export type ProofwrightOptions = {
   readOnly?: boolean;
   /** Playwright `use` options, merged over the defaults. */
   use?: PlaywrightTestConfig["use"];
-  /** Any other Playwright config, merged last. Reporters here run alongside proofwright's. */
+  /** Any other Playwright config, merged last. Reporters here run alongside builtwright's. */
   playwright?: PlaywrightTestConfig;
   /** The project root. Default: the config file's directory. */
   root?: string;
@@ -53,7 +53,7 @@ export type ResolvedSettings = {
   startsApp: boolean;
 };
 
-export const WORK_DIR = ".proofwright";
+export const WORK_DIR = ".builtwright";
 export const SETTINGS_FILE = "settings.json";
 const ENTRY_FILE = "flows.spec.ts";
 const SETUP_ENTRY_FILE = "setup.spec.ts";
@@ -62,7 +62,7 @@ const AUTH_FILE = "auth.json";
 /** How long each test took when it last passed, in milliseconds. */
 export const DURATIONS_FILE = "durations.json";
 export const REPORT_DIR = "report";
-export const BASE_URL_ENV = "PROOFWRIGHT_BASE_URL";
+export const BASE_URL_ENV = "BUILTWRIGHT_BASE_URL";
 
 export const DEFAULT_EXCLUDE = [
   "**/*.md",
@@ -82,7 +82,7 @@ export const DEFAULT_EXCLUDE = [
   "**/.*",
   "**/LICENSE*",
   "**/docs/**",
-  "proofwright.config.*",
+  "builtwright.config.*",
   "playwright.config.*",
 ];
 
@@ -122,7 +122,7 @@ const fileMatch = (name: string) =>
  * A Playwright config for the flow tree: it starts the app, signs in once when `setup` is set,
  * runs every flow under `flowsDir`, and writes the evidence report.
  */
-export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestConfig {
+export function defineConfig(options: BuiltWrightOptions = {}): PlaywrightTestConfig {
   const root = resolve(options.root ?? callerDir() ?? process.cwd());
   const at = (path: string) => (isAbsolute(path) ? path : join(root, path));
   const work = join(root, WORK_DIR);

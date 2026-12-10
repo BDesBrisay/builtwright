@@ -29,11 +29,11 @@ ${note?.trim() || `${TODO_MARK}: What changed and why, what you tried that didn'
   };
 }
 
-/** `proofwright log`: starts a work-log entry and returns its path. */
+/** `builtwright log`: starts a work-log entry and returns its path. */
 export function log(root: string, title: string, note?: string): string {
   if (!title.trim()) {
     throw new UserError(
-      'Say what you did: npx proofwright log "Add search" [--note "Why, and what\'s left"]',
+      'Say what you did: npx builtwright log "Add search" [--note "Why, and what\'s left"]',
     );
   }
   const branch = git(root, ["branch", "--show-current"])?.trim();
@@ -98,7 +98,7 @@ function rightNow(project: Project): string[] {
 }
 
 /**
- * `proofwright status`: everything an agent needs to pick the project up where the last one left
+ * `builtwright status`: everything an agent needs to pick the project up where the last one left
  * it. It only reads files and git, so it's quick enough to run at the start of every session.
  */
 export function status(project: Project): string {
@@ -109,11 +109,11 @@ export function status(project: Project): string {
   return `${[
     `# Where ${basename(project.root)} stands`,
     ["## Right now", "", ...rightNow(project)].join("\n"),
-    roadmap ? nested(roadmap) : `No ${ROADMAP_FILE} yet. \`npx proofwright init\` adds one.`,
+    roadmap ? nested(roadmap) : `No ${ROADMAP_FILE} yet. \`npx builtwright init\` adds one.`,
     "## Recent work",
     entries.length
       ? entries.map((entry) => nested(nested(entry))).join("\n\n")
-      : 'Nothing logged yet. Add the first entry with `npx proofwright log "<what you did>"`.',
+      : 'Nothing logged yet. Add the first entry with `npx builtwright log "<what you did>"`.',
     product ? nested(product) : `No ${shown(productFile)} yet.`,
     `The Behavior section of \`${shown(productFile)}\` lists everything the flows prove.`,
   ].join("\n\n")}\n`;

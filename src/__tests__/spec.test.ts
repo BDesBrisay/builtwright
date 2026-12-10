@@ -104,7 +104,7 @@ describe("renderSpec and parseSpec", () => {
     const once = upsertSpec(product, spec);
     expect(once).toBe(`# App\n\nHand-written.\n\n${spec}\n`);
     expect(upsertSpec(once, renderSpec([]))).toContain(
-      "Hand-written.\n\n<!-- proofwright:behavior:start -->",
+      "Hand-written.\n\n<!-- builtwright:behavior:start -->",
     );
     expect(extractSpec(upsertSpec(once, spec))).toBe(spec);
     expect(extractSpec("# nothing")).toBeUndefined();

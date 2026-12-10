@@ -41,15 +41,15 @@ describe("runCommandFor", () => {
   );
 
   it("names only the subtrees that cover the changed flows", () => {
-    expect(runCommandFor(["home/count", "home/count/reload"], flows)).toBe("npx proofwright run home/count");
+    expect(runCommandFor(["home/count", "home/count/reload"], flows)).toBe("npx builtwright run home/count");
     expect(runCommandFor(["home/count", "settings/profile"], flows)).toBe(
-      "npx proofwright run home/count settings/profile",
+      "npx builtwright run home/count settings/profile",
     );
   });
 
   it("runs everything when the change covers every flow or none", () => {
-    expect(runCommandFor(["home", "settings", "home/count"], flows)).toBe("npx proofwright run");
-    expect(runCommandFor([], flows)).toBe("npx proofwright run");
+    expect(runCommandFor(["home", "settings", "home/count"], flows)).toBe("npx builtwright run");
+    expect(runCommandFor([], flows)).toBe("npx builtwright run");
   });
 });
 
@@ -73,7 +73,7 @@ describe("glob", () => {
       "pnpm-lock.yaml",
       ".github/workflows/ci.yml",
       ".env",
-      "proofwright.config.ts",
+      "builtwright.config.ts",
     ]) {
       expect(excluded(file), file).toBe(true);
     }
@@ -84,13 +84,13 @@ describe("glob", () => {
 });
 
 describe("upsertBlock", () => {
-  const block = "<!-- proofwright:start -->\nnew\n<!-- proofwright:end -->\n";
+  const block = "<!-- builtwright:start -->\nnew\n<!-- builtwright:end -->\n";
   it("appends to a file, creates one, and replaces in place", () => {
     expect(upsertBlock("", block)).toBe(block);
     expect(upsertBlock("# Rules\n", block)).toBe(`# Rules\n\n${block}`);
-    const old = "# Rules\n\n<!-- proofwright:start -->\nold\n<!-- proofwright:end -->\n\n## More\n";
+    const old = "# Rules\n\n<!-- builtwright:start -->\nold\n<!-- builtwright:end -->\n\n## More\n";
     expect(upsertBlock(old, block)).toBe(
-      "# Rules\n\n<!-- proofwright:start -->\nnew\n<!-- proofwright:end -->\n\n## More\n",
+      "# Rules\n\n<!-- builtwright:start -->\nnew\n<!-- builtwright:end -->\n\n## More\n",
     );
   });
 });
@@ -101,14 +101,14 @@ describe("withHook", () => {
       version: 1,
       hooks: { stop: [{ command: "./mine.sh" }], afterFileEdit: [{ command: "fmt" }] },
     };
-    const once = withHook(current, "cursor", "npx proofwright check --hook cursor");
-    const twice = withHook(once, "cursor", "npx proofwright check --hook cursor");
+    const once = withHook(current, "cursor", "npx builtwright check --hook cursor");
+    const twice = withHook(once, "cursor", "npx builtwright check --hook cursor");
     expect(twice).toEqual({
       version: 1,
       hooks: {
         stop: [
           { command: "./mine.sh" },
-          { command: "npx proofwright check --hook cursor", timeout: 300, loop_limit: 3 },
+          { command: "npx builtwright check --hook cursor", timeout: 300, loop_limit: 3 },
         ],
         afterFileEdit: [{ command: "fmt" }],
       },
@@ -117,14 +117,14 @@ describe("withHook", () => {
   });
 
   it("adds a Claude Code Stop hook once", () => {
-    const once = withHook({ permissions: { allow: [] } }, "claude", "npx proofwright check --hook claude");
-    const twice = withHook(once, "claude", "npx proofwright check --hook claude");
+    const once = withHook({ permissions: { allow: [] } }, "claude", "npx builtwright check --hook claude");
+    const twice = withHook(once, "claude", "npx builtwright check --hook claude");
     expect(twice).toEqual({
       permissions: { allow: [] },
       hooks: {
         Stop: [
           {
-            hooks: [{ type: "command", command: "npx proofwright check --hook claude", timeout: 300 }],
+            hooks: [{ type: "command", command: "npx builtwright check --hook claude", timeout: 300 }],
           },
         ],
       },
@@ -135,9 +135,9 @@ describe("withHook", () => {
 describe("Claude Code's session start", () => {
   it("prints the status once, next to the stop hook", () => {
     const add = (config: unknown) =>
-      withHook(config, "claude", "npx proofwright check --hook claude", "npx proofwright status");
+      withHook(config, "claude", "npx builtwright check --hook claude", "npx builtwright status");
     expect(add(add({})).hooks.SessionStart).toEqual([
-      { hooks: [{ type: "command", command: "npx proofwright status" }] },
+      { hooks: [{ type: "command", command: "npx builtwright status" }] },
     ]);
   });
 });
@@ -168,7 +168,7 @@ describe("entryFor", () => {
 
 describe("detect", () => {
   const app = (pkg: object, files: string[] = []) => {
-    const dir = mkdtempSync(join(tmpdir(), "proofwright-detect-"));
+    const dir = mkdtempSync(join(tmpdir(), "builtwright-detect-"));
     writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
     for (const file of files) {
       mkdirSync(join(dir, file, ".."), { recursive: true });
