@@ -20,7 +20,8 @@ Developers who build web apps with coding agents, and the agents themselves. The
 ## Architecture
 
 - `src/config.ts` turns `builtwright.config.ts` into a Playwright config, and writes the one test file Playwright runs (`.builtwright/flows.spec.ts`, from `src/discover.ts`).
-- `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first.
+- `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first, or starts from the deepest ancestor with a usable checkpoint (`src/checkpoint.ts`).
+- `src/coverage.ts` records, in each test, which lines of which files the browser ran. `src/cli/affected.ts` keeps that record in `.builtwright/affected/` and picks the tests a change affects for a plain `run`.
 - `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.
 - `src/report/` is the Playwright reporter: the terminal output, `report.md`, screenshots and the timings that order the next run.
 - `src/spec.ts` and `src/meta.ts` generate and compare the Behavior section.
@@ -51,6 +52,8 @@ _Generated from the flows by `builtwright check`. Edit the flows, not this secti
 
 ```
 cli  Use BuiltWright in a project
+├─ affected  Run only the affected tests
+├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
@@ -65,6 +68,24 @@ site  Open the website
 A todo app with a few flows, each worker running its own copy of it.
 
 - `check` writes what the flows prove into PRODUCT.md
+
+### `cli/affected`: Run only the affected tests
+
+With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. A server-side change no test loads runs everything.
+
+_Starts from `cli`. Slow._
+
+- with nothing changed, nothing runs
+- a change to the Clear completed handler runs only the clear flow and its parent
+- a change to server code no test loads runs every test
+
+### `cli/checkpoint`: Start children from a checkpoint
+
+A flow marked `checkpoint: true` saves where it left the browser, and the tests under it start there instead of replaying the chain, until the app's code changes.
+
+_Starts from `cli`. Slow._
+
+- the next run starts the children from the checkpoint and they pass
 
 ### `cli/handoff`: Hand the project to another agent
 

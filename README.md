@@ -182,6 +182,26 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 ## Fast runs
 
+- **Only what a change affects.** `npx builtwright run` with no flows named runs the tests that can see your change, not the whole suite. Every run records which lines of which files each test runs in the browser (Chromium's coverage; in other browsers, which files it loads). The next run diffs the code against what was recorded and picks:
+  - tests that run a changed line, or load a changed file,
+  - tests whose flow file, or a helper it imports, changed,
+  - tests that failed, were skipped by `--quick`, or haven't run yet,
+  - and each picked test's parent, so the step it starts from is checked too.
+
+  It prints how many it picked and why, and `Nothing to run` when no test runs the changed code. When it can't tell, it runs everything and says why: the config or `package.json` changed, or an app file no test loads in the browser changed, such as server code. List those files in the `covers` of the flows that exercise them, and the next change to them runs just those flows and what's under them:
+
+  ```ts
+  export default defineFlow({ title: "Check out", covers: ["server/orders/**"], run: async () => {} });
+  ```
+
+  CI runs every test, and so does `run --all`. An agent's keep-or-discard gate can use plain `run`: it's green only when every affected test passes.
+
+- **Checkpoints.** Every test replays its chain of parent flows, which is what makes it independent, and also what makes deep trees slow. A flow marked `checkpoint: true` saves where it left the browser (cookies, local storage, the page's path and what `run` returned) the first time a test gets past it, and the tests under it start there instead, until the app's code changes. The flow's own test still replays everything, so the shortcut is checked on every run. Use it only when the children can share that state; when the state lives on the server, give a `restore` function that rebuilds it fast, for example through the app's API, and returns what `run` would:
+
+  ```ts
+  checkpoint: { restore: async ({ page }) => ({ orderId: await createOrderThroughApi(page) }) },
+  ```
+
 - **`npx builtwright run --quick`** skips flows marked `slow: true`, and those under them. Use it while you work, and run everything before you merge. `run` suggests the flag for any flow that takes over 20 seconds.
 - **A server per worker.** Flows that run in parallel against one server can trip over each other's data. Put `{port}` in the URL and each worker starts its own copy of the app, signed in by your `setup`:
 
@@ -203,15 +223,15 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 ## Commands
 
-| Command                         |                                                                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                          |
-| `npx builtwright run [flow...]` | Run flows and their subtrees (all by default). `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
-| `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                        |
-| `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                           |
-| `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                             |
-| `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in                                                                                                            |
-| `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                       |
+| Command                         |                                                                                                                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                 |
+| `npx builtwright run [flow...]` | Run flows and their subtrees; with none named, the tests the changes since the last run affect (in CI, all). `--all`, `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
+| `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                                                                                               |
+| `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                                                                                                  |
+| `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                                                                                                    |
+| `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in                                                                                                                                                                                   |
+| `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                                                                                              |
 
 `flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c builtwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
 

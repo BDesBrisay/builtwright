@@ -31,7 +31,7 @@ export default defineFlow<{ project: Project }>({
     await check(
       "the setup signs in to every copy, and all the flows pass",
       async () => {
-        const { out } = await project.builtwright("run", "--", "--workers=2");
+        const { out } = await project.builtwright("run", "--all", "--", "--workers=2");
         expect(out).toContain("5 passed · 1 failed as expected against a copy of the app per worker");
       },
       { shot: false },
@@ -46,12 +46,12 @@ export default defineFlow<{ project: Project }>({
         const config = (url: string) =>
           `import { defineConfig } from "builtwright";\nexport default defineConfig({ app: { command: "node app.mjs", url: "${url}", env: { PORT: "${url.split(":").at(-1)}" } } });\n`;
         project.write("builtwright.config.ts", config("http://localhost:{port}"));
-        const own = await project.builtwright("run", "--", "--workers=2");
+        const own = await project.builtwright("run", "--all", "--", "--workers=2");
         expect(own.out).toContain("2 passed against a copy of the app per worker");
 
         const port = 20_000 + (process.pid % 20_000);
         project.write("builtwright.config.ts", config(`http://localhost:${port}`));
-        const shared = await project.builtwright("run", "--", "--workers=2");
+        const shared = await project.builtwright("run", "--all", "--", "--workers=2");
         expect(shared.out, "sharing one server is what breaks them").toContain("failed against");
       },
       { shot: false },
