@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { changedLines } from "../cli/affected.js";
+import { changedLines, isNewFunction } from "../cli/affected.js";
 import { titlesGrep } from "../cli/run.js";
-import { blobId, executedLines, filesFor } from "../coverage.js";
+import { blobId, executedLines, filesFor, unionLines } from "../coverage.js";
 
 describe("executedLines", () => {
   const source = "function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\na();\n";
@@ -32,6 +32,49 @@ describe("changedLines", () => {
       [3, 4],
       [10, 10],
       [20, 21],
+    ]);
+  });
+
+  it("doesn't count an added function as touching the lines around it", () => {
+    const method = "@@ -12,0 +13,5 @@\n+\n+  brake(force) {\n+    this.speed -= force;\n+  }\n+\n";
+    const fn = "@@ -30,0 +31,3 @@\n+export function terrain(x) {\n+  return Math.sin(x);\n+}\n";
+    const arrow = "@@ -40,0 +41,1 @@\n+const half = (n) => { return n / 2; };\n";
+    expect(changedLines(method + fn + arrow)).toEqual([]);
+  });
+
+  it("counts an inserted statement or a call as touching the lines around it", () => {
+    expect(changedLines("@@ -12,0 +13,1 @@\n+    this.brake(2);\n")).toEqual([[12, 13]]);
+    expect(changedLines("@@ -12,0 +13,3 @@\n+    if (fast) {\n+      slow();\n+    }\n")).toEqual([[12, 13]]);
+    expect(changedLines("@@ -12,0 +13,2 @@\n+  }\n+  brake(force) {\n")).toEqual([[12, 13]]);
+  });
+});
+
+describe("isNewFunction", () => {
+  it("needs a declaration whose braces close", () => {
+    expect(isNewFunction(["async load() {", "  await x;", "}"])).toBe(true);
+    expect(isNewFunction(["function f() {", "  return '}';", "}"])).toBe(true);
+    expect(isNewFunction(["function f() {", "  return 1;"])).toBe(false);
+    expect(isNewFunction(["while (x) {", "}"])).toBe(false);
+    expect(isNewFunction(["const n = 5;"])).toBe(false);
+  });
+});
+
+describe("unionLines", () => {
+  it("joins the lines from each time a script loaded", () => {
+    expect(
+      unionLines(
+        [
+          [1, 3],
+          [10, 12],
+        ],
+        [
+          [4, 5],
+          [11, 20],
+        ],
+      ),
+    ).toEqual([
+      [1, 5],
+      [10, 20],
     ]);
   });
 });
