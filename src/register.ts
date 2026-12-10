@@ -8,6 +8,7 @@ import {
   type FlowState,
   isFlow,
   subjectsOf,
+  TAG,
   tagsOf,
   testTitle,
   timeoutOf,
@@ -44,15 +45,18 @@ export type FlowTest = {
  * One test per flow and subject; the generated entry file declares them. Each test walks the
  * chain from the root: every ancestor's `run` is a step that hands its return value to the next,
  * then the flow's own `run`. An expected failure must come from the flow's own step.
+ *
+ * The slowest tests come first, so parallel workers don't end up waiting on one that started last.
  */
 export function flowTests(
   entries: readonly { id: string; file: string; module: Record<string, unknown> }[],
+  slowest: readonly string[] = [],
 ): FlowTest[] {
   const nodes = buildTree(entries.map(({ id, file, module }) => ({ id, file, flow: flowOf(file, module) })));
   const dump = process.env[DUMP_ENV];
   if (dump) writeIfChanged(dump, `${JSON.stringify(metaOf(nodes), null, 2)}\n`);
 
-  return nodes.flatMap((node) =>
+  const tests = nodes.flatMap((node) =>
     subjectsOf(node).map((subject): FlowTest => {
       const chain = chainOf(node);
       const subjectNote = subject.note ? `${subject.name}: ${subject.note}` : subject.name;
@@ -85,4 +89,10 @@ export function flowTests(
       };
     }),
   );
+  const rank = ({ title, details }: FlowTest) => {
+    const at = slowest.indexOf(title);
+    if (at >= 0) return at;
+    return slowest.length + (details.tag?.includes(TAG.SLOW) ? 0 : 1);
+  };
+  return tests.sort((a, b) => rank(a) - rank(b));
 }

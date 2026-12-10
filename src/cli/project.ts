@@ -55,6 +55,12 @@ export function findProject(cwd: string, explicit?: string): Project {
   };
 }
 
+/** What the config resolved to the last time it loaded. */
+export const readSettings = (project: Project): ResolvedSettings | undefined => {
+  const file = join(project.work, SETTINGS_FILE);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+};
+
 /** Playwright sets FORCE_COLOR for its workers, and Node then warns about NO_COLOR in each one. */
 function colorEnv(): NodeJS.ProcessEnv {
   const { NO_COLOR, ...env } = process.env;

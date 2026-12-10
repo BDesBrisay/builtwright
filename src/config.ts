@@ -1,7 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devices, type PlaywrightTestConfig } from "@playwright/test";
+import { type AppCopy, PORT_MARK } from "./app.js";
 import { discoverFlows, entrySource, setupEntrySource, writeIfChanged } from "./discover.js";
 import { READ_ONLY_ENV } from "./register.js";
 
@@ -10,7 +11,11 @@ export type ProofwrightOptions = {
   app?: {
     /** Starts the app, e.g. `npm run dev`. Reused when the app is already up. */
     command?: string;
-    /** Where the app answers once it's ready. Flows navigate relative to it. */
+    /**
+     * Where the app answers once it's ready. Flows navigate relative to it. With `{port}` in it,
+     * each worker starts its own copy of the app on a free port, so parallel flows never share
+     * one. `command` and `env` can use `{port}` and `{worker}` too; `PORT` is set either way.
+     */
     url: string;
     /** Seconds to wait for the app to start. Default 120. */
     timeout?: number;
@@ -54,6 +59,8 @@ const ENTRY_FILE = "flows.spec.ts";
 const SETUP_ENTRY_FILE = "setup.spec.ts";
 export const BEHAVIOR_FILE = "behavior.md";
 const AUTH_FILE = "auth.json";
+/** How long each test took when it last passed, in milliseconds. */
+export const DURATIONS_FILE = "durations.json";
 export const REPORT_DIR = "report";
 export const BASE_URL_ENV = "PROOFWRIGHT_BASE_URL";
 
@@ -95,6 +102,19 @@ function callerDir(): string | undefined {
   return undefined;
 }
 
+/** Below this a test's place in the queue doesn't matter. */
+const SLOW_MS = 10_000;
+
+/** The tests that were slow when they last passed, slowest first. */
+function slowestIn(file: string): string[] {
+  if (!existsSync(file)) return [];
+  const durations = Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, number>);
+  return durations
+    .filter(([, ms]) => ms >= SLOW_MS)
+    .sort((a, b) => b[1] - a[1])
+    .map(([title]) => title);
+}
+
 const fileMatch = (name: string) =>
   new RegExp(`(?:^|[\\\\/])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
@@ -112,13 +132,41 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
   const baseURL = externalUrl ?? options.app?.url ?? "http://localhost:3000";
   const command = externalUrl ? undefined : options.app?.command;
 
+  if (setup && !existsSync(setup)) throw new Error(`The config's setup file ${setup} doesn't exist`);
+  if (!externalUrl && !command && baseURL.includes(PORT_MARK)) {
+    throw new Error(
+      `app.url has ${PORT_MARK}, so each worker starts its own app, but app.command is missing`,
+    );
+  }
+  const copy: AppCopy | undefined =
+    command && options.app && baseURL.includes(PORT_MARK)
+      ? {
+          command,
+          url: baseURL,
+          timeout: (options.app.timeout ?? 120) * 1000,
+          env: options.app.env ?? {},
+          root,
+          logDir: work,
+        }
+      : undefined;
+  /** Signs in once for every worker. Copies of the app don't share a session, so each signs in itself. */
+  const setupProject = copy ? undefined : setup;
+
   writeIfChanged(
     join(work, ENTRY_FILE),
-    entrySource({ flows: discoverFlows(flowsDir), entryDir: work, root }),
+    entrySource({
+      flows: discoverFlows(flowsDir),
+      entryDir: work,
+      root,
+      slowest: slowestIn(join(work, DURATIONS_FILE)),
+      ...(copy ? { copies: { setup } } : {}),
+    }),
   );
-  if (setup) {
-    if (!existsSync(setup)) throw new Error(`The config's setup file ${setup} doesn't exist`);
-    writeIfChanged(join(work, SETUP_ENTRY_FILE), setupEntrySource({ setup, entryDir: work, root }));
+  if (setupProject) {
+    writeIfChanged(
+      join(work, SETUP_ENTRY_FILE),
+      setupEntrySource({ setup: setupProject, entryDir: work, root }),
+    );
   }
   const settings: ResolvedSettings = {
     root,
@@ -148,13 +196,13 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
     reporter: [[REPORTER, { outputDir: join(work, REPORT_DIR) }], ...extraReporters],
     use: {
       ...devices["Desktop Chrome"],
-      baseURL,
+      ...(copy ? {} : { baseURL }),
       viewport: { width: 1280, height: 800 },
       trace: "retain-on-failure",
       ...options.use,
       ...extraUse,
     },
-    ...(command && options.app
+    ...(command && options.app && !copy
       ? {
           webServer: {
             command,
@@ -167,7 +215,7 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
         }
       : {}),
     projects: [
-      ...(setup
+      ...(setupProject
         ? [
             {
               name: "setup",
@@ -181,9 +229,12 @@ export function defineConfig(options: ProofwrightOptions = {}): PlaywrightTestCo
         name: "flows",
         testDir: work,
         testMatch: fileMatch(ENTRY_FILE),
-        dependencies: setup ? ["setup"] : [],
-        metadata: { readOnly: options.readOnly === true || process.env[READ_ONLY_ENV] === "1" },
-        use: setup ? { storageState: join(work, AUTH_FILE) } : {},
+        dependencies: setupProject ? ["setup"] : [],
+        metadata: {
+          readOnly: options.readOnly === true || process.env[READ_ONLY_ENV] === "1",
+          ...(copy ? { app: copy } : {}),
+        },
+        use: setupProject ? { storageState: join(work, AUTH_FILE) } : {},
       },
     ],
     ...extra,

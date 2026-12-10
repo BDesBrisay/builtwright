@@ -1,15 +1,15 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
-import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings, SETTINGS_FILE } from "../config.js";
+import { isUp } from "../app.js";
+import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings } from "../config.js";
 import { discoverFlows, FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
-import { flowGrep } from "../flow.js";
+import { flowGrep, TAG } from "../flow.js";
 import { READ_ONLY_ENV } from "../register.js";
 import { REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
 import { LAST_RUN_FILE, type LastRun, scopeOf } from "./check.js";
 import { changesSince } from "./git.js";
-import { isUp } from "./init.js";
-import { type Project, shown, UserError } from "./project.js";
+import { type Project, readSettings, shown, UserError } from "./project.js";
 
 export type RunOptions = {
   flows: string[];
@@ -18,13 +18,9 @@ export type RunOptions = {
   headed: boolean;
   ui: boolean;
   readOnly: boolean;
+  quick: boolean;
   baseUrl?: string;
   rest: string[];
-};
-
-const readSettings = (project: Project): ResolvedSettings | undefined => {
-  const file = join(project.work, SETTINGS_FILE);
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
 };
 
 /** Accepts `cart/checkout`, `flows/cart/checkout.flow.ts` or a path to the file. */
@@ -74,6 +70,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
   }
   const flows = options.flows.flatMap((arg) => resolveFlow(flowIdOf(arg, project, before), before));
   const args = ["--grep", options.grep ?? flowGrep({ flows, subject: options.subject })];
+  if (options.quick) args.push("--grep-invert", `${TAG.SLOW}(?:\\s|$)`);
   if (options.headed) args.push("--headed");
   if (options.ui) args.push("--ui");
   const env: Record<string, string> = {};
@@ -83,6 +80,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
   rmSync(reportFile, { force: true });
   const result = project.playwright([...args, ...options.rest], env);
   const status = result.status ?? 1;
+  if (options.quick) console.log("Quick run: skipped the flows marked slow. Run them all before you merge.");
 
   const settings = readSettings(project);
   if (!existsSync(reportFile) || !settings || options.ui) return status;

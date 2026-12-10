@@ -12,7 +12,10 @@ import { flowTypeErrors } from "./typecheck.js";
 export const LAST_RUN_FILE = "last-run.json";
 const NO_FLOW_ENV = "PROOFWRIGHT_NO_FLOW";
 const NO_FLOW_RE = /^no-flow:\s*(.+)$/im;
-const TODO_MARK = "<!-- TODO";
+export const TODO_MARK = "<!-- TODO";
+
+/** One file per entry. The log is on once the folder exists; `init` makes it. */
+export const WORKLOG_DIR = "worklog";
 
 export type LastRun = { fingerprint: string; passed: boolean; flows: string[]; failed: string[] };
 
@@ -37,8 +40,35 @@ export function scopeOf(settings: ResolvedSettings, changes: Changes | undefined
     product,
     flowFiles,
     appFiles,
+    logFiles: files.filter((file) => file.startsWith(`${WORKLOG_DIR}/`)),
     fingerprint: fingerprint(settings.root, [...appFiles, ...flowFiles]),
   };
+}
+
+/** Why the last run doesn't cover these changes, or undefined when it does. */
+export function unverified(
+  project: Project,
+  scope: ReturnType<typeof scopeOf>,
+  changedFlows: readonly string[] = [],
+): string | undefined {
+  const file = join(project.work, LAST_RUN_FILE);
+  const last = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as LastRun) : undefined;
+  if (!last) return "These changes haven't been through a flow run yet.";
+  if (!last.flows.length) return "The last flow run didn't run any flows.";
+  if (!last.passed) return `The last flow run failed${last.failed?.length ? `: ${list(last.failed)}` : ""}.`;
+  if (last.fingerprint !== scope.fingerprint) return "The code changed after the last flow run.";
+  const missing = changedFlows.filter((id) => !last.flows.includes(id));
+  return missing.length ? `The last flow run didn't include ${list(missing)}.` : undefined;
+}
+
+/** Sibling flows that do and assert exactly the same thing, under different names. */
+export function copies(flows: readonly FlowMeta[]): FlowMeta[][] {
+  const groups = new Map<string, FlowMeta[]>();
+  for (const flow of flows.filter((flow) => flow.checks.length)) {
+    const key = JSON.stringify([flow.parent, flow.subjects, flow.body]);
+    groups.set(key, [...(groups.get(key) ?? []), flow]);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
 }
 
 export type CheckResult = {
@@ -118,6 +148,12 @@ export function check(
     }
   }
 
+  for (const group of copies(flows)) {
+    result.warnings.push(
+      `${list(group.map((flow) => flow.file))} do exactly the same thing under different names, so some claim what they don't check. Make each assert what its own name says, or merge them.`,
+    );
+  }
+
   const typeErrors = flowTypeErrors(settings.root, project.work, settings.flowsDir) ?? [];
   if (typeErrors.length) {
     result.warnings.push(
@@ -137,8 +173,8 @@ export function check(
   }
   if (!changes.base) result.notes.push("No base branch found; compared with the last commit.");
 
+  const reason = changes.messages.match(NO_FLOW_RE)?.[1]?.trim() ?? process.env[NO_FLOW_ENV];
   if (scope.appFiles.length && !scope.flowFiles.length) {
-    const reason = changes.messages.match(NO_FLOW_RE)?.[1]?.trim() ?? process.env[NO_FLOW_ENV];
     if (reason) result.notes.push(`No flow changed: ${reason}`);
     else {
       result.problems.push(
@@ -148,6 +184,19 @@ export function check(
           "If no user-visible behavior changed, say why with a `No-Flow: <reason>` line in a commit message.",
         ].join(" "),
       );
+    }
+  }
+  if (existsSync(join(settings.root, WORKLOG_DIR))) {
+    if (scope.appFiles.length && !scope.logFiles.length && !reason) {
+      result.problems.push(
+        `App code changed but the work log didn't. Run \`npx proofwright log "<what you did>"\` and fill in the file it makes, so the next agent can pick this up.`,
+      );
+    }
+    for (const file of scope.logFiles) {
+      const path = join(settings.root, file);
+      if (existsSync(path) && readFileSync(path, "utf8").includes(TODO_MARK)) {
+        result.problems.push(`${file} still has its TODO. Say what changed and what's left.`);
+      }
     }
   }
 
@@ -165,20 +214,7 @@ export function check(
   } else rmSync(behaviorFile, { force: true });
 
   if (requireRun && (scope.appFiles.length || scope.flowFiles.length)) {
-    const lastFile = join(project.work, LAST_RUN_FILE);
-    const last = existsSync(lastFile) ? (JSON.parse(readFileSync(lastFile, "utf8")) as LastRun) : undefined;
-    const missing = changedFlows.filter((id) => !last?.flows.includes(id));
-    const why = !last
-      ? "These changes haven't been through a flow run yet."
-      : !last.flows.length
-        ? "The last flow run didn't run any flows."
-        : !last.passed
-          ? `The last flow run failed${last.failed?.length ? `: ${list(last.failed)}` : ""}.`
-          : last.fingerprint !== scope.fingerprint
-            ? "The code changed after the last flow run."
-            : missing.length
-              ? `The last flow run didn't include ${list(missing)}.`
-              : undefined;
+    const why = unverified(project, scope, changedFlows);
     if (why) {
       result.problems.push(
         `${why} Run \`${result.runCommand}\` and fix what fails. Don't weaken a check to make it pass.`,

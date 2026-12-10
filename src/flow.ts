@@ -36,6 +36,7 @@ export type Flow<P extends FlowState = any> = {
   tags: string[];
   subjects?: Subject[];
   writes: boolean;
+  slow: boolean;
   timeout?: number;
   run: (args: FlowArgs<P>) => Promise<FlowState | void>;
 };
@@ -51,6 +52,8 @@ export type FlowDefinition<P extends FlowState> = {
   subjects?: Subject[];
   /** Changes data that matters. Skipped in read-only runs. */
   writes?: boolean;
+  /** Takes long enough that `run --quick` should skip it and the flows under it. */
+  slow?: boolean;
   /** Test timeout in ms for this flow and its descendants. */
   timeout?: number;
   /** What it returns is the `parent` of its children. */
@@ -81,6 +84,7 @@ export function defineFlow<P extends FlowState = FlowState>(definition: FlowDefi
     tags: definition.tags ?? [],
     subjects: definition.subjects,
     writes: definition.writes ?? false,
+    slow: definition.slow ?? false,
     timeout: definition.timeout,
     run: definition.run,
   };
@@ -157,6 +161,8 @@ export function subjectsOf(node: FlowNode): Subject[] {
 
 export const writesOf = (node: FlowNode) => chainOf(node).some((n) => n.flow.writes);
 
+export const slowOf = (node: FlowNode) => chainOf(node).some((n) => n.flow.slow);
+
 export const timeoutOf = (node: FlowNode) =>
   Math.max(0, ...chainOf(node).map((n) => n.flow.timeout ?? 0)) || undefined;
 
@@ -164,6 +170,7 @@ export const TAG = {
   FLOW: "@flow:",
   SUBJECT: "@subject:",
   WRITES: "@writes",
+  SLOW: "@slow",
   EXPECT_FAIL: "@expect-fail",
 } as const;
 
@@ -172,6 +179,7 @@ export function tagsOf(node: FlowNode, subject: Subject): string[] {
   const tags = chainOf(node).map((n) => `${TAG.FLOW}${n.id}`);
   if (subject.name) tags.push(`${TAG.SUBJECT}${subject.name}`);
   if (writesOf(node)) tags.push(TAG.WRITES);
+  if (slowOf(node)) tags.push(TAG.SLOW);
   if (subject.expectFail) tags.push(TAG.EXPECT_FAIL);
   tags.push(...node.flow.tags);
   return [...new Set(tags)];
@@ -181,6 +189,10 @@ export const testTitle = (node: FlowNode, subject: Subject) =>
   subject.name ? `${node.id} [${subject.name}]` : node.id;
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A `--grep` for exactly the given flows. A title stands alone; the same id in a tag follows `@flow:`. */
+export const exactGrep = (ids: readonly string[]) =>
+  `(?:^|\\s)(?:${ids.map(escapeRegExp).join("|")})(?:\\s|$)`;
 
 /** A `--grep` for the given flows and everything under them, optionally for one subject. */
 export function flowGrep({ flows = [], subject }: { flows?: string[]; subject?: string }): string {
