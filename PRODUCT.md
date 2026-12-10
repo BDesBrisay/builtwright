@@ -137,10 +137,11 @@ _Starts from `cli`._
 
 ### `site`: Open the website
 
-The website says what BuiltWright is and how to install it.
+The website says what BuiltWright is, how an agent uses it, and how to start.
 
-- the headline says it's browser tests for AI-written code
+- the headline says every change is logged and proven
 - the install command is ready to copy
+- the quick start shows the install and init commands and what to ask the agent
 
 ### `site/copy-install`: Copy the install command
 

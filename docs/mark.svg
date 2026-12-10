@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
   <title>BuiltWright</title>
-  <path fill="#493bd0" d="M5 8a4 4 0 0 1 4-4h21l12 12v7a12 12 0 0 1-12 12H19L5 46z"/>
-  <path fill="#9589ff" d="M30 4v9a3 3 0 0 0 3 3h9z"/>
-  <path fill="none" stroke="#fffdf7" stroke-width="4.8" stroke-linecap="square" stroke-linejoin="miter" d="m13.5 20.5 6.5 6.5 10-10"/>
+  <rect width="48" height="48" rx="12" fill="#493bd0"/>
+  <rect x="9" y="31" width="14" height="8" rx="2" fill="#fffdf7"/>
+  <rect x="25" y="31" width="14" height="8" rx="2" fill="#fffdf7"/>
+  <rect x="17" y="21" width="14" height="8" rx="2" fill="#fffdf7"/>
+  <path fill="none" stroke="#b9f2a1" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" d="m18.5 12.5 4 3.8 7.5-7.8"/>
 </svg>
