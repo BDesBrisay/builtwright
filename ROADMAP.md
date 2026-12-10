@@ -11,6 +11,9 @@ Where the project is going, and where it is right now. Keep it short and current
 - Use them in a real project with slow, stateful flows, and measure the difference.
 - Publish the package to npm. The website already says `npm install -D builtwright`.
 
+- Measure affected-only runs and checkpoints on a real project with slow, stateful flows.
+- See which server code each test runs (Node's coverage in the app process), so `covers` is only needed where that can't work.
+
 ## Later
 
 - Show the roadmap and work log as a page, for people.
