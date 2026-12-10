@@ -34,7 +34,7 @@ const SHOTS_DIR = "shots";
 const clean = (text: string | undefined) =>
   text === undefined ? undefined : stripVTControlCharacters(text).trim();
 
-/** The behavior changes `proofwright check` found, in the work directory above the report. */
+/** The behavior changes `builtwright check` found, in the work directory above the report. */
 export function behaviorNear(reportDir: string): string | undefined {
   const file = join(dirname(reportDir), BEHAVIOR_FILE);
   return existsSync(file) ? readFileSync(file, "utf8") : undefined;
@@ -74,7 +74,7 @@ const OWN_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 function userFrame(stack: string | undefined): string | undefined {
   for (const match of stack?.matchAll(/((?:file:\/\/)?(?:\/|[A-Za-z]:[\\/])[^():\n]+):(\d+):\d+/g) ?? []) {
     const file = match[1]!.startsWith("file://") ? fileURLToPath(match[1]!) : match[1]!;
-    if (!file.startsWith(OWN_DIR) && !/[\\/](?:node_modules|\.proofwright)[\\/]/.test(file)) {
+    if (!file.startsWith(OWN_DIR) && !/[\\/](?:node_modules|\.builtwright)[\\/]/.test(file)) {
       return `${shown(file)}:${match[2]}`;
     }
   }
@@ -85,7 +85,7 @@ function userFrame(stack: string | undefined): string | undefined {
  * Prints one line per test and the essentials of each failure, and writes `report.json`,
  * `report.md` and the screenshots they link to.
  */
-export default class ProofwrightReporter implements Reporter {
+export default class BuiltWrightReporter implements Reporter {
   private readonly outputDir: string;
   private readonly results = new Map<string, FlowResult>();
   private readonly setupFailures = new Map<string, { title: string; error?: string }>();
@@ -118,7 +118,7 @@ export default class ProofwrightReporter implements Reporter {
       if (id) this.flowsInRun.add(id);
     }
     const count = suite.allTests().length;
-    console.log(`\nproofwright: ${count} test${count === 1 ? "" : "s"} against ${this.baseURL}\n`);
+    console.log(`\nbuiltwright: ${count} test${count === 1 ? "" : "s"} against ${this.baseURL}\n`);
   }
 
   onStdOut(chunk: string | Buffer): void {

@@ -1,14 +1,14 @@
-# Proofwright
+# BuiltWright
 
-[Project website](https://bdesbrisay.github.io/proofwright/) · [Release downloads](https://github.com/BDesBrisay/proofwright/releases) · [Contributing](CONTRIBUTING.md)
+[Project website](https://bdesbrisay.github.io/builtwright/) · [Release downloads](https://github.com/BDesBrisay/builtwright/releases) · [Contributing](CONTRIBUTING.md)
 
 **The verification layer for AI-written code.** Every change proves itself end to end in a real browser, and your product's source of truth stays up to date with it.
 
-Coding agents ship features fast, but "it compiles and the unit tests pass" isn't "it works", and nothing stops the next change from quietly breaking the last one. proofwright adds four things to any web app (React, Next.js, Vue, Svelte, Angular, plain HTML):
+Coding agents ship features fast, but "it compiles and the unit tests pass" isn't "it works", and nothing stops the next change from quietly breaking the last one. builtwright adds four things to any web app (React, Next.js, Vue, Svelte, Angular, plain HTML):
 
 1. **Flows**: Playwright tests shaped as a tree of user journeys. A flow is one file, and it starts where its parent ends.
 2. **`PRODUCT.md`**: the product's source of truth: what it is, how it's built, how to run it, and a **Behavior** section generated from the flows. When intended behavior changes, that section changes, so reviewers see it in the diff.
-3. **A guard that agents can't skip**: `proofwright check` fails when app code changes without a flow change. Agent stop hooks (Cursor, Claude Code) and CI run it, so new work comes with a new or updated flow, and old flows keep passing.
+3. **A guard that agents can't skip**: `builtwright check` fails when app code changes without a flow change. Agent stop hooks (Cursor, Claude Code) and CI run it, so new work comes with a new or updated flow, and old flows keep passing.
 4. **A work log any agent can pick up**: the roadmap and a log of what was done live in the repo, so you can switch between Claude Code, Cursor, Codex or anything else and the next one carries on. See [Switching agents](#switching-agents).
 
 ```
@@ -24,29 +24,29 @@ flows/
 
 ## Quick start
 
-From a web app with a `package.json`, install the built CLI from the GitHub release and its Playwright peer. Use Node 20.19 or later.
+From a web app with a `package.json`, install BuiltWright and its Playwright peer. Use Node 20.19 or later.
 
 ```bash
-npm install -D https://github.com/BDesBrisay/proofwright/releases/download/v0.1.0/proofwright-0.1.0.tgz @playwright/test
-npx proofwright init
+npm install -D builtwright @playwright/test
+npx builtwright init
 ```
 
 `init` detects your framework, package manager and dev server, and writes:
 
 | File                                                 | What it's for                                                              |
 | ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| `proofwright.config.ts`                              | How to start the app, and which files count as app code                    |
+| `builtwright.config.ts`                              | How to start the app, and which files count as app code                    |
 | `flows/home.flow.ts`                                 | A starter flow                                                             |
 | `flows/AGENTS.md`                                    | How to write good flows, for agents and people                             |
 | `PRODUCT.md`                                         | The source of truth, with TODO sections and the generated Behavior section |
 | `ROADMAP.md`, `worklog/`                             | Where the project is going, and what each change did                       |
 | `AGENTS.md` (and `CLAUDE.md` if you use Claude Code) | The rule: every change ships with a passing flow                           |
 | `.cursor/hooks.json`, `.claude/settings.json`        | Hooks: `status` when Claude Code starts, `check` before an agent finishes  |
-| `.github/workflows/proofwright.yml`                  | CI: check, run every flow, comment the results on the PR                   |
+| `.github/workflows/builtwright.yml`                  | CI: check, run every flow, comment the results on the PR                   |
 
-It also installs `proofwright` and `@playwright/test` and downloads Chromium. Then ask your coding agent:
+It also installs `builtwright` and `@playwright/test` and downloads Chromium. Then ask your coding agent:
 
-> Set up proofwright: fill in PRODUCT.md and write flows for this app's main journeys.
+> Set up builtwright: fill in PRODUCT.md and write flows for this app's main journeys.
 
 From then on, every feature request goes through the loop below without anyone asking for it.
 
@@ -57,24 +57,24 @@ flowchart LR
   task[Agent gets a task] --> read[Reads PRODUCT.md]
   read --> code[Changes the app]
   code --> flow[Adds or updates a flow]
-  flow --> run[proofwright run]
+  flow --> run[builtwright run]
   run -->|fails| code
-  run -->|passes| check[proofwright check]
+  run -->|passes| check[builtwright check]
   check -->|app changed, no flow| flow
   check -->|passes| done[Done: evidence in the PR]
 ```
 
 1. The agent reads `PRODUCT.md` to learn the product and how to run it.
 2. It changes the app and adds or updates the flow that proves the change.
-3. `npx proofwright run` starts the app (or reuses a running one) and runs the flows. It prints a line per test, and for each failure the check that failed, what the page showed, a screenshot and the trace. It also writes evidence: a markdown report with a screenshot of every check.
-4. `npx proofwright check` regenerates the Behavior section of `PRODUCT.md` and fails if app code changed without a flow.
+3. `npx builtwright run` starts the app (or reuses a running one) and runs the flows. It prints a line per test, and for each failure the check that failed, what the page showed, a screenshot and the trace. It also writes evidence: a markdown report with a screenshot of every check.
+4. `npx builtwright check` regenerates the Behavior section of `PRODUCT.md` and fails if app code changed without a flow.
 5. When the agent tries to stop early, the stop hook sends it back with what's missing: a flow, or a passing run of its latest changes.
 6. In CI, the same check runs and every flow runs. A comment on the PR shows how intended behavior changed and each flow's result, and links to the screenshots and traces.
 
 A failing run tells the agent exactly what broke:
 
 ```
-proofwright: 5 tests against http://localhost:5173
+builtwright: 5 tests against http://localhost:5173
 
   ✓ home  0.4s
   ✓ home/documentation  0.8s
@@ -85,19 +85,19 @@ proofwright: 5 tests against http://localhost:5173
       Locator:  getByRole('button', { name: /^Count is \d+$/ })
       Expected: "Count is 1"
       Received: "Count is 2"
-      screenshot: .proofwright/report/shots/013-failed-one-click-shows-count-is-1.png
-      trace: npx playwright show-trace .proofwright/test-results/flows-home-count-flows/trace.zip
+      screenshot: .builtwright/report/shots/013-failed-one-click-shows-count-is-1.png
+      trace: npx playwright show-trace .builtwright/test-results/flows-home-count-flows/trace.zip
   ✗ home/count/reload  failed in `home/count`, before its own steps ran  10.5s
 
 3 passed · 2 failed against http://localhost:5173 in 11.8s
-Evidence: .proofwright/report/report.md
+Evidence: .builtwright/report/report.md
 ```
 
 ## Writing a flow
 
 ```ts
 // flows/home/search/add-to-cart.flow.ts
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 
 export default defineFlow({
   title: "Add an item to the cart",
@@ -112,7 +112,7 @@ export default defineFlow({
 ```
 
 - **The file's path is its id**, and its parent is the flow of the folder it sits in. Adding a flow is adding a file; there's no registry.
-- **Each test replays its chain** from the root, then runs its own steps. `npx proofwright run home/search` runs that flow and everything under it.
+- **Each test replays its chain** from the root, then runs its own steps. `npx builtwright run home/search` runs that flow and everything under it.
 - **`check(name, fn)`** is one claim about the product. The name goes into the spec, so write it as a plain string; the report shows a screenshot of each check passing or failing.
 - `run` also gets `shot(caption, locator?)`, `note(text)`, `parent` (what the parent's `run` returned; type it with `defineFlow<{ orderId: string }>`) and `subject` (below).
 
@@ -132,14 +132,14 @@ There's one test per subject. The `expectFail` test passes only while the flow's
 ### Signing in once
 
 ```ts
-// proofwright.config.ts
+// builtwright.config.ts
 export default defineConfig({
   app: { command: "npm run dev", url: "http://localhost:3000" },
   setup: "flows/setup.ts",
 });
 
 // flows/setup.ts
-import { defineSetup } from "proofwright";
+import { defineSetup } from "builtwright";
 
 export default defineSetup(async ({ page }) => {
   await page.goto("/login");
@@ -172,17 +172,17 @@ On a branch, `check` compares this section with the base branch's and lists the 
 
 ## Switching agents
 
-`npx proofwright status` prints what an agent needs to carry on: the branch and anything unverified, the roadmap, the last five work-log entries and the product description. `AGENTS.md` tells every agent to start there, and in Claude Code a hook runs it for them.
+`npx builtwright status` prints what an agent needs to carry on: the branch and anything unverified, the roadmap, the last five work-log entries and the product description. `AGENTS.md` tells every agent to start there, and in Claude Code a hook runs it for them.
 
 - **`PRODUCT.md`** says what the product is and where it's headed.
 - **`ROADMAP.md`** says what's happening now, next and later.
-- **`worklog/`** has a file per entry, so branches don't conflict. `npx proofwright log "Add search"` starts one: what changed and why, what didn't work, what's left.
+- **`worklog/`** has a file per entry, so branches don't conflict. `npx builtwright log "Add search"` starts one: what changed and why, what didn't work, what's left.
 
 Once `worklog/` exists, `check` fails when app code changes without an entry. A `No-Flow` change needs none.
 
 ## Fast runs
 
-- **`npx proofwright run --quick`** skips flows marked `slow: true`, and those under them. Use it while you work, and run everything before you merge. `run` suggests the flag for any flow that takes over 20 seconds.
+- **`npx builtwright run --quick`** skips flows marked `slow: true`, and those under them. Use it while you work, and run everything before you merge. `run` suggests the flag for any flow that takes over 20 seconds.
 - **A server per worker.** Flows that run in parallel against one server can trip over each other's data. Put `{port}` in the URL and each worker starts its own copy of the app, signed in by your `setup`:
 
   ```ts
@@ -197,7 +197,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 ## Checks that prove something
 
-- **`npx proofwright prove`** runs the flows you changed against the app from before your change. They should fail there; one that passes doesn't prove the change. `app.command` has to work in a fresh checkout, with your `node_modules` linked in.
+- **`npx builtwright prove`** runs the flows you changed against the app from before your change. They should fail there; one that passes doesn't prove the change. `app.command` has to work in a fresh checkout, with your `node_modules` linked in.
 - **`check`** warns about sibling flows that do the same thing under different names.
 - **`run`** warns about a check that passes without asserting anything.
 
@@ -205,20 +205,20 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 | Command                         |                                                                                                                                                                |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx proofwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                          |
-| `npx proofwright run [flow...]` | Run flows and their subtrees (all by default). `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
-| `npx proofwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                        |
-| `npx proofwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                           |
-| `npx proofwright status`        | Print where the project stands, for the next agent                                                                                                             |
-| `npx proofwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in                                                                                                            |
-| `npx proofwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                       |
+| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                          |
+| `npx builtwright run [flow...]` | Run flows and their subtrees (all by default). `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
+| `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                        |
+| `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                           |
+| `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                             |
+| `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in                                                                                                            |
+| `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                       |
 
-`flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c proofwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
+`flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c builtwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
 
 ## Config
 
 ```ts
-import { defineConfig } from "proofwright";
+import { defineConfig } from "builtwright";
 
 export default defineConfig({
   app: {
@@ -242,9 +242,9 @@ export default defineConfig({
 
 | Environment            |                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `PROOFWRIGHT_BASE_URL` | Test an app that's already deployed (same as `run --base-url`); the app isn't started             |
-| `PROOFWRIGHT_BASE`     | The branch `check` compares with (default: the PR's base, then `origin/HEAD`, `main` or `master`) |
-| `PROOFWRIGHT_NO_FLOW`  | A reason this change needs no flow, e.g. set from a PR label in CI                                |
+| `BUILTWRIGHT_BASE_URL` | Test an app that's already deployed (same as `run --base-url`); the app isn't started             |
+| `BUILTWRIGHT_BASE`     | The branch `check` compares with (default: the PR's base, then `origin/HEAD`, `main` or `master`) |
+| `BUILTWRIGHT_NO_FLOW`  | A reason this change needs no flow, e.g. set from a PR label in CI                                |
 
 ## When a change needs no flow
 
@@ -265,7 +265,7 @@ A refactor or a dependency bump changes no behavior. Add a `No-Flow: <reason>` l
 
 **My app needs a database and seed data.** Point `app.command` at a script that starts everything (`docker compose up -d && npm run seed && npm run dev`), and write it down in `PRODUCT.md` under "Run it locally".
 
-**Can I run it against staging?** `npx proofwright run --base-url https://staging.example.com --read-only`.
+**Can I run it against staging?** `npx builtwright run --base-url https://staging.example.com --read-only`.
 
 ## Requirements
 

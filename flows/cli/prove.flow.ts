@@ -1,7 +1,7 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 import type { Project } from "../project";
 
-const flow = (title: string, assertion: string) => `import { defineFlow, expect } from "proofwright";
+const flow = (title: string, assertion: string) => `import { defineFlow, expect } from "builtwright";
 export default defineFlow({
   title: "${title}",
   subjects: [{ name: "work" }],
@@ -25,7 +25,7 @@ export default defineFlow<{ project: Project }>({
       "flows/todos/vague.flow.ts",
       flow("See the tagline, vaguely", 'expect(page.getByRole("heading")).toBeVisible()'),
     );
-    const { status, out } = await project.proofwright("prove");
+    const { status, out } = await project.builtwright("prove");
     await check(
       "a flow that checks the change fails without it",
       async () => {

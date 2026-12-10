@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const cli = join(repo, "dist", "cli", "index.js");
-const dir = mkdtempSync(join(tmpdir(), "proofwright-selftest-"));
+const dir = mkdtempSync(join(tmpdir(), "builtwright-selftest-"));
 const keep = process.argv.includes("--keep");
 
 function sh(command, args, input) {
@@ -27,7 +27,7 @@ const git = (...args) => {
   const result = sh("git", args);
   assert.equal(result.status, 0, result.out);
 };
-const report = () => JSON.parse(readFileSync(join(dir, ".proofwright/report/report.json"), "utf8"));
+const report = () => JSON.parse(readFileSync(join(dir, ".builtwright/report/report.json"), "utf8"));
 const outcomes = () => Object.fromEntries(report().flows.map((flow) => [flow.title, flow.outcome]));
 const step = (name) => console.log(`• ${name}`);
 
@@ -37,9 +37,9 @@ try {
   for (const pkg of ["@playwright/test", "playwright", "playwright-core", "typescript"]) {
     symlinkSync(join(repo, "node_modules", pkg), join(dir, "node_modules", pkg));
   }
-  symlinkSync(repo, join(dir, "node_modules/proofwright"));
+  symlinkSync(repo, join(dir, "node_modules/builtwright"));
   writeFileSync(join(dir, "package.json"), '{ "name": "fixture", "private": true, "type": "module" }\n');
-  writeFileSync(join(dir, ".gitignore"), "node_modules\n.proofwright/\n");
+  writeFileSync(join(dir, ".gitignore"), "node_modules\n.builtwright/\n");
   git("init", "-q", "-b", "main");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "root");
   git("add", "-A");
@@ -58,7 +58,7 @@ try {
   });
   assert.match(result.out, /✓ todos\/add \[legacy\] {2}failed as expected: the legacy list never counts/);
   assert.match(result.out, /5 passed · 1 failed as expected against http:\/\/localhost:4319/);
-  const md = readFileSync(join(dir, ".proofwright/report/report.md"), "utf8");
+  const md = readFileSync(join(dir, ".builtwright/report/report.md"), "utf8");
   assert.match(md, /5 passed · 1 failed as expected/);
   assert.match(md, /failed as expected: the legacy list never counts/);
   assert.match(md, /Completing "Write the release notes"/, "notes and parent state reach the report");
@@ -131,7 +131,7 @@ try {
     result.out,
     /Changed: `todos\/add`: Add a todo\n {4}− the counter shows 1 item left\n {4}\+ the counter counts it/,
   );
-  assert.match(result.out, /Verify with `npx proofwright run todos\/add`/);
+  assert.match(result.out, /Verify with `npx builtwright run todos\/add`/);
   git("checkout", "-q", "--", ".");
 
   step("an app change without a flow change fails check and both hooks");
@@ -183,7 +183,7 @@ try {
   assert.doesNotMatch(result.out, /Listing tests|flows\.spec\.ts/);
   writeFileSync(
     join(dir, "flows/todos/broken.flow.ts"),
-    'import { defineFlow } from "proofwright";\n\nexport default defineFlow({ title: "", run: async () => {} });\n',
+    'import { defineFlow } from "builtwright";\n\nexport default defineFlow({ title: "", run: async () => {} });\n',
   );
   result = pw("run");
   assert.equal(result.status, 1);
@@ -195,7 +195,7 @@ try {
   step("checks named with code and type errors are warnings");
   writeFileSync(
     join(dir, "flows/todos/dynamic.flow.ts"),
-    'import { defineFlow } from "proofwright";\nexport default defineFlow({ title: "Dynamic", run: async ({ check }) => { const label: string = 1; for (const n of [1]) await check(`item ${n} ${label}`, async () => {}); } });\n',
+    'import { defineFlow } from "builtwright";\nexport default defineFlow({ title: "Dynamic", run: async ({ check }) => { const label: string = 1; for (const n of [1]) await check(`item ${n} ${label}`, async () => {}); } });\n',
   );
   result = pw("check");
   assert.match(result.out, /flows\/todos\/dynamic\.flow\.ts names 1 check\(\.\.\.\) with code/);

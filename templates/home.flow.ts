@@ -1,4 +1,4 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 
 export default defineFlow({
   title: "Open the app",

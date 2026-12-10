@@ -4,12 +4,12 @@ import type { Hook } from "./init.js";
 
 /** What the agent reads when it tries to stop with unverified changes. */
 function agentMessage(result: CheckResult): string {
-  const lines = ["proofwright: this change isn't verified yet."];
+  const lines = ["builtwright: this change isn't verified yet."];
   result.problems.forEach((problem, i) => {
     lines.push(`${i + 1}. ${problem}`);
   });
   lines.push(
-    "Then run `npx proofwright check` again. When it passes, include `npx proofwright report --summary` in your reply.",
+    "Then run `npx builtwright check` again. When it passes, include `npx builtwright report --summary` in your reply.",
   );
   return lines.join("\n");
 }
@@ -33,7 +33,7 @@ export function runHook(hook: Hook, check: () => CheckResult): number {
   try {
     result = check();
   } catch (error) {
-    console.error(`proofwright check failed: ${error instanceof Error ? error.message : error}`);
+    console.error(`builtwright check failed: ${error instanceof Error ? error.message : error}`);
     if (hook === "cursor") console.log("{}");
     return 0;
   }

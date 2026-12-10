@@ -6,11 +6,11 @@ import type { Page } from "@playwright/test";
 
 const repo = process.cwd();
 
-/** What a project's own shell would have, without this run's Playwright, proofwright and CI settings. */
+/** What a project's own shell would have, without this run's Playwright, builtwright and CI settings. */
 const env = Object.fromEntries(
   Object.entries(process.env).filter(
     ([name]) =>
-      !/^(?:CI|GITHUB_\w+|PORT|NO_COLOR|FORCE_COLOR|(?:TEST|PW|PLAYWRIGHT_TEST|PROOFWRIGHT)_\w+)$/.test(name),
+      !/^(?:CI|GITHUB_\w+|PORT|NO_COLOR|FORCE_COLOR|(?:TEST|PW|PLAYWRIGHT_TEST|BUILTWRIGHT)_\w+)$/.test(name),
   ),
 );
 
@@ -18,14 +18,14 @@ export type Project = ReturnType<typeof createProject>;
 
 /** A git repo holding the todo app and its flows, deleted when the test's page closes. */
 export function createProject(page: Page) {
-  const dir = mkdtempSync(join(tmpdir(), "proofwright-flow-"));
+  const dir = mkdtempSync(join(tmpdir(), "builtwright-flow-"));
   page.once("close", () => rmSync(dir, { recursive: true, force: true }));
   cpSync(join(repo, "selftest/fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@playwright"), { recursive: true });
   for (const pkg of ["@playwright/test", "playwright", "playwright-core", "typescript"]) {
     symlinkSync(join(repo, "node_modules", pkg), join(dir, "node_modules", pkg));
   }
-  symlinkSync(repo, join(dir, "node_modules/proofwright"));
+  symlinkSync(repo, join(dir, "node_modules/builtwright"));
 
   const sh = (command: string, args: string[]) =>
     new Promise<{ status: number | null; out: string }>((resolve, reject) => {
@@ -53,7 +53,7 @@ export function createProject(page: Page) {
       if (!before.includes(from)) throw new Error(`${file} has no "${from}"`);
       write(file, before.replace(from, to));
     },
-    proofwright: (...args: string[]) => sh(process.execPath, [join(repo, "dist/cli/index.js"), ...args]),
+    builtwright: (...args: string[]) => sh(process.execPath, [join(repo, "dist/cli/index.js"), ...args]),
     commit: async (message: string) => {
       await sh("git", ["add", "-A"]);
       const { status, out } = await sh("git", [

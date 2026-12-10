@@ -14,9 +14,9 @@ import { findProject, shown, UserError } from "./project.js";
 import { prove } from "./prove.js";
 import { run } from "./run.js";
 
-const USAGE = `proofwright: end-to-end flows and a living product spec, for every change.
+const USAGE = `builtwright: end-to-end flows and a living product spec, for every change.
 
-Usage: npx proofwright <command>
+Usage: npx builtwright <command>
 
   init                     Set up flows, PRODUCT.md, agent instructions, hooks and CI
       [--no-install] [--no-ci] [--hooks cursor,claude|none] [--force]
@@ -25,7 +25,7 @@ Usage: npx proofwright <command>
       [--base-url url] [-- playwright args]
   check                    Verify flows load, PRODUCT.md's spec is current, and app
       [--base ref] [--ci]  changes come with flow changes. Updates the spec locally.
-      [--hook cursor|claude]  The base defaults to $PROOFWRIGHT_BASE, the PR's base
+      [--hook cursor|claude]  The base defaults to $BUILTWRIGHT_BASE, the PR's base
                            branch in CI, then origin/HEAD, main or master.
   prove                    Run the changed flows against the app from before the change,
       [--base ref]         where a flow that proves the change should fail
@@ -38,7 +38,7 @@ Usage: npx proofwright <command>
       [--image-base url]   Prefix screenshot links, e.g. where CI uploaded them
 
 Options:
-  -c, --config <file>      The config file (default: proofwright.config.ts)
+  -c, --config <file>      The config file (default: builtwright.config.ts)
   -h, --help
   -v, --version
 `;
@@ -147,14 +147,14 @@ async function main(argv: string[]): Promise<number> {
       console.error(`\n${result.problems.map((problem) => `✗ ${problem}`).join("\n\n")}`);
       return 1;
     }
-    console.log(`\n✓ proofwright check passed. Verify with \`${result.runCommand}\`.`);
+    console.log(`\n✓ builtwright check passed. Verify with \`${result.runCommand}\`.`);
     return 0;
   }
 
   if (command === "report") {
     const dir = join(project.work, REPORT_DIR);
     const file = join(dir, REPORT_JSON);
-    if (!existsSync(file)) throw new UserError("No report yet. Run `npx proofwright run` first.");
+    if (!existsSync(file)) throw new UserError("No report yet. Run `npx builtwright run` first.");
     const report = JSON.parse(readFileSync(file, "utf8")) as FlowReport;
     process.stdout.write(
       renderMarkdown(report, {
