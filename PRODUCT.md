@@ -71,12 +71,15 @@ A todo app with a few flows, each worker running its own copy of it.
 
 ### `cli/affected`: Run only the affected tests
 
-With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. A server-side change no test loads runs everything.
+With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change no test loads runs everything.
 
 _Starts from `cli`. Slow._
 
 - with nothing changed, nothing runs
 - a change to the Clear completed handler runs only the clear flow and its parent
+- a change running a named flow leaves out still runs on the next plain run
+- lines that ran before a reload count: changing the checkbox handler runs the complete flow
+- adding a function nothing calls runs no test
 - a change to server code no test loads runs every test
 
 ### `cli/checkpoint`: Start children from a checkpoint
