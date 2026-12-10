@@ -22,6 +22,7 @@ const meta = (id: string, extra: Partial<FlowMeta> = {}): FlowMeta => ({
   subjects: [],
   checks: [],
   dynamicChecks: 0,
+  covers: [],
   ...extra,
 });
 
