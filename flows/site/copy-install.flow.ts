@@ -1,4 +1,4 @@
-import { defineFlow, expect } from "proofwright";
+import { defineFlow, expect } from "builtwright";
 
 export default defineFlow({
   title: "Copy the install command",
@@ -7,7 +7,7 @@ export default defineFlow({
     await page.getByRole("button", { name: "Copy install command" }).click();
     await check("the command is on the clipboard, and the page says so", async () => {
       await expect(page.getByRole("status")).toHaveText("Install command copied.");
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npm install -D proofwright");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npm install -D builtwright");
     });
   },
 });

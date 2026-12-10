@@ -1,4 +1,4 @@
-import { defineConfig } from "proofwright";
+import { defineConfig } from "builtwright";
 
 export default defineConfig({
   app: { command: "node app.mjs", url: "http://localhost:4319" },

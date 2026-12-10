@@ -1,5 +1,5 @@
 export { expect } from "@playwright/test";
-export { defineConfig, type ProofwrightOptions } from "./config.js";
+export { type BuiltWrightOptions, defineConfig } from "./config.js";
 export type { FlowContext } from "./context.js";
 export {
   defineFlow,

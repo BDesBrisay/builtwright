@@ -1,6 +1,6 @@
-import { defineConfig } from "proofwright";
+import { defineConfig } from "builtwright";
 
-// Proofwright, verified by itself: `site` flows test the website and `cli` flows run the built CLI.
+// BuiltWright, verified by itself: `site` flows test the website and `cli` flows run the built CLI.
 export default defineConfig({
   app: {
     command: "python3 -m http.server {port} --bind 127.0.0.1 --directory docs",

@@ -1,6 +1,6 @@
-# Contributing to Proofwright
+# Contributing to BuiltWright
 
-To work on Proofwright itself, clone the repository and run these commands from its root with Node 22.
+To work on BuiltWright itself, clone the repository and run these commands from its root with Node 22.
 
 ```sh
 npm ci
@@ -8,7 +8,7 @@ npx playwright install chromium
 npm run verify
 ```
 
-Start with `npx proofwright status` (after `npm run build`): it says where the project stands and what the last change was. Proofwright verifies itself, so a change to `src/` or `templates/` needs a flow and a work-log entry; `AGENTS.md` has the steps.
+Start with `npx builtwright status` (after `npm run build`): it says where the project stands and what the last change was. BuiltWright verifies itself, so a change to `src/` or `templates/` needs a flow and a work-log entry; `AGENTS.md` has the steps.
 
 Verification runs Biome, TypeScript, the unit tests and a browser self-test. On Linux, use `npx playwright install --with-deps chromium` to install the browser's system dependencies.
 

@@ -1,7 +1,7 @@
 import type { FlowMeta } from "./meta.js";
 
-export const SPEC_START = "<!-- proofwright:behavior:start -->";
-export const SPEC_END = "<!-- proofwright:behavior:end -->";
+export const SPEC_START = "<!-- builtwright:behavior:start -->";
+export const SPEC_END = "<!-- builtwright:behavior:end -->";
 
 function treeLines(flows: readonly FlowMeta[]): string[] {
   const children = new Map<string | undefined, FlowMeta[]>();
@@ -30,7 +30,7 @@ export function renderSpec(flows: readonly FlowMeta[]): string {
     "",
     "## Behavior",
     "",
-    "_Generated from the flows by `proofwright check`. Edit the flows, not this section._",
+    "_Generated from the flows by `builtwright check`. Edit the flows, not this section._",
     "",
   ];
   if (!flows.length) {
