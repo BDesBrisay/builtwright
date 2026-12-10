@@ -5,8 +5,8 @@ import { join, relative } from "node:path";
 import { toPosix } from "../discover.js";
 import { UserError } from "./project.js";
 
-export function git(cwd: string, args: string[]): string | undefined {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+export function git(cwd: string, args: string[], input?: string): string | undefined {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, input });
   return result.status === 0 ? result.stdout : undefined;
 }
 

@@ -16,6 +16,8 @@ export type FlowMeta = {
   dynamicChecks: number;
   /** What the flow does, without what it calls its checks: two equal bodies prove the same thing. */
   body: string;
+  /** App files it exercises that the browser doesn't load, as globs. */
+  covers: string[];
 };
 
 const LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\]|\\.)*\x60`;
@@ -79,6 +81,7 @@ export function metaOf(nodes: readonly FlowNode[]): FlowMeta[] {
       checks: checks.names,
       dynamicChecks: checks.dynamic,
       body: bodyOf(source),
+      covers: node.flow.covers,
     };
   });
 }

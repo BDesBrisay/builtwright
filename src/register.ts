@@ -1,10 +1,14 @@
 import { type PlaywrightTestArgs, type TestDetails, test } from "@playwright/test";
+import { restoreCheckpoint, saveCheckpoint } from "./checkpoint.js";
 import { createContext } from "./context.js";
+import { startRecording } from "./coverage.js";
 import { writeIfChanged } from "./discover.js";
 import {
   buildTree,
   chainOf,
   type Flow,
+  type FlowArgs,
+  type FlowNode,
   type FlowState,
   isFlow,
   subjectsOf,
@@ -22,10 +26,26 @@ export const ANNOTATION = {
   FILE: "file",
   /** The ids of the flows the test steps through, root first, space-separated. */
   CHAIN: "chain",
+  /** The checkpoint a test started from, instead of replaying the flows before it. */
+  RESTORED: "restored",
 } as const;
 /** Set by `builtwright check`: where to write the flow metadata while Playwright lists tests. */
 export const DUMP_ENV = "BUILTWRIGHT_DUMP";
 export const READ_ONLY_ENV = "BUILTWRIGHT_READ_ONLY";
+
+/** Runs a flow's checkpoint as its step, when it has one that can restore here. */
+async function restore(node: FlowNode, args: FlowArgs): Promise<{ state: FlowState } | undefined> {
+  const checkpoint = node.flow.checkpoint;
+  if (!checkpoint) return undefined;
+  if (checkpoint === true) {
+    const state = await restoreCheckpoint(args.page, node.id, args.subject.name);
+    if (state === undefined) return undefined;
+    await test.step(`${node.flow.title} (from checkpoint)`, async () => {});
+    return { state };
+  }
+  const state = await test.step(`${node.flow.title} (from checkpoint)`, () => checkpoint.restore(args));
+  return { state: state ?? {} };
+}
 
 /** CommonJS projects hand an ES module's default export over as `module.default.default`. */
 function flowOf(file: string, module: Record<string, unknown>): Flow {
@@ -76,14 +96,32 @@ export function flowTests(
           const timeout = timeoutOf(node);
           if (timeout) test.setTimeout(timeout);
           const context = createContext(page);
-          let state: FlowState = {};
-          for (const current of chain) {
-            if (current === node) test.fail(!!subject.expectFail, subject.expectFail);
-            const parent = state;
-            const returned = await test.step(current.flow.title, () =>
-              current.flow.run({ ...context, page, parent, subject }),
-            );
-            state = returned ?? parent;
+          const stopRecording = await startRecording(page);
+          try {
+            let state: FlowState = {};
+            let from = 0;
+            // Start from the deepest ancestor that can put the app where it left off.
+            for (let i = chain.length - 2; i >= 0 && !subject.expectFail; i--) {
+              const restored = await restore(chain[i]!, { ...context, page, parent: {}, subject });
+              if (!restored) continue;
+              test.info().annotations.push({ type: ANNOTATION.RESTORED, description: chain[i]!.id });
+              state = restored.state;
+              from = i + 1;
+              break;
+            }
+            for (const current of chain.slice(from)) {
+              if (current === node) test.fail(!!subject.expectFail, subject.expectFail);
+              const parent = state;
+              const returned = await test.step(current.flow.title, () =>
+                current.flow.run({ ...context, page, parent, subject }),
+              );
+              state = returned ?? parent;
+              if (current.flow.checkpoint === true && current !== node && !subject.expectFail) {
+                await saveCheckpoint(page, current.id, subject.name, state);
+              }
+            }
+          } finally {
+            await stopRecording(test.info().title);
           }
         },
       };

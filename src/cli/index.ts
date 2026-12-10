@@ -20,7 +20,9 @@ Usage: npx builtwright <command>
 
   init                     Set up flows, PRODUCT.md, agent instructions, hooks and CI
       [--no-install] [--no-ci] [--hooks cursor,claude|none] [--force]
-  run [flow...]            Run flows and everything under them (all by default)
+  run [flow...]            Run flows and everything under them. With none named, runs
+                           the tests the changes since the last run affect (in CI: all)
+      [--all]              Every test
       [--quick] [--subject name] [--grep re] [--headed] [--ui] [--read-only]
       [--base-url url] [-- playwright args]
   check                    Verify flows load, PRODUCT.md's spec is current, and app
@@ -60,6 +62,7 @@ async function main(argv: string[]): Promise<number> {
       grep: { type: "string" },
       headed: { type: "boolean", default: false },
       quick: { type: "boolean", default: false },
+      all: { type: "boolean", default: false },
       note: { type: "string" },
       ui: { type: "boolean", default: false },
       "read-only": { type: "boolean", default: false },
@@ -108,6 +111,7 @@ async function main(argv: string[]): Promise<number> {
       ui: values.ui,
       readOnly: values["read-only"],
       quick: values.quick,
+      all: values.all,
       baseUrl: values["base-url"],
       rest: dashDash < 0 ? [] : argv.slice(dashDash + 1),
     });

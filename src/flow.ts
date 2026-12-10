@@ -38,8 +38,19 @@ export type Flow<P extends FlowState = any> = {
   writes: boolean;
   slow: boolean;
   timeout?: number;
+  covers: string[];
+  checkpoint?: Checkpoint;
   run: (args: FlowArgs<P>) => Promise<FlowState | void>;
 };
+
+/**
+ * How children can start where this flow ends without replaying the chain up to it. `true` saves
+ * the browser's state (cookies, local storage, URL) and what `run` returned the first time a test
+ * gets past this flow, and restores it in later tests while the app's code is unchanged. A
+ * `restore` function rebuilds the state itself, for example by creating the record through the
+ * app's API, and returns what `run` would have.
+ */
+export type Checkpoint = true | { restore: (args: FlowArgs) => Promise<FlowState | void> };
 
 export type FlowDefinition<P extends FlowState> = {
   /** What the user does, as a short sentence: "Add a todo". */
@@ -56,6 +67,16 @@ export type FlowDefinition<P extends FlowState> = {
   slow?: boolean;
   /** Test timeout in ms for this flow and its descendants. */
   timeout?: number;
+  /**
+   * App files this flow exercises that the browser never loads, such as server code, as globs:
+   * `["server/cart/**"]`. A change to them selects this flow in an affected-only run.
+   */
+  covers?: string[];
+  /**
+   * Let children start where this flow ends instead of replaying it. Only for state that
+   * children can share or rebuild: see `Checkpoint`.
+   */
+  checkpoint?: Checkpoint;
   /** What it returns is the `parent` of its children. */
   run: (args: FlowArgs<P>) => Promise<FlowState | void>;
 };
@@ -86,6 +107,8 @@ export function defineFlow<P extends FlowState = FlowState>(definition: FlowDefi
     writes: definition.writes ?? false,
     slow: definition.slow ?? false,
     timeout: definition.timeout,
+    covers: definition.covers ?? [],
+    ...(definition.checkpoint ? { checkpoint: definition.checkpoint } : {}),
     run: definition.run,
   };
 }

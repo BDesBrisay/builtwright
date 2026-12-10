@@ -1,15 +1,25 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isUp } from "../app.js";
+import { CHECKPOINTS_ENV, CODE_ENV } from "../checkpoint.js";
 import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings } from "../config.js";
+import { RECORD_ENV } from "../coverage.js";
 import { discoverFlows, FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
 import { flowGrep, TAG } from "../flow.js";
 import { READ_ONLY_ENV } from "../register.js";
 import { REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
+import {
+  codeVersion,
+  currentBlobs,
+  prepareRecording,
+  recordRun,
+  selectAffected,
+  titlesOf,
+} from "./affected.js";
 import { LAST_RUN_FILE, type LastRun, scopeOf } from "./check.js";
 import { changesSince } from "./git.js";
-import { type Project, readSettings, shown, UserError } from "./project.js";
+import { loadFlows, type Project, readSettings, shown, UserError } from "./project.js";
 
 export type RunOptions = {
   flows: string[];
@@ -19,6 +29,8 @@ export type RunOptions = {
   ui: boolean;
   readOnly: boolean;
   quick: boolean;
+  /** Every test, not just the ones the changes affect. */
+  all: boolean;
   baseUrl?: string;
   rest: string[];
 };
@@ -57,8 +69,15 @@ function resolveFlow(id: string, settings: ResolvedSettings | undefined): string
   );
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A `--grep` for exactly these test titles. */
+export const titlesGrep = (titles: readonly string[]) =>
+  `(?:^|\\s)(?:${titles.map(escapeRegExp).join("|")})(?:\\s|$)`;
+
 export async function run(project: Project, options: RunOptions): Promise<number> {
-  const before = readSettings(project);
+  // The first run in a project loads the config first, so it can record what each test runs.
+  const before = readSettings(project) ?? (process.env.CI ? undefined : loadFlows(project).settings);
   const external = options.baseUrl || process.env[BASE_URL_ENV];
   if (before && !before.startsApp && !external && !(await isUp(before.baseURL))) {
     throw new UserError(
@@ -69,11 +88,51 @@ export async function run(project: Project, options: RunOptions): Promise<number
     console.log(`Using the app already running at ${before.baseURL}. Make sure it's this project.`);
   }
   const flows = options.flows.flatMap((arg) => resolveFlow(flowIdOf(arg, project, before), before));
-  const args = ["--grep", options.grep ?? flowGrep({ flows, subject: options.subject })];
+
+  // Locally, with no flows named, run only what the changes affect. CI runs everything.
+  const affectedOnly = !process.env.CI && !options.all && !flows.length && !options.grep && !options.ui;
+  let loaded: ReturnType<typeof loadFlows> | undefined;
+  let selected: string[] | undefined;
+  let grep = options.grep ?? flowGrep({ flows, subject: options.subject });
+  const blobs = before ? currentBlobs(project.root) : undefined;
+  if (affectedOnly && before && blobs) {
+    loaded = loadFlows(project);
+    const selection = selectAffected(loaded.settings, project.work, loaded.flows, blobs);
+    if (selection.all) console.log(`Running every test: ${selection.reason}.`);
+    else {
+      selected = selection.titles.filter(
+        (title) => !options.subject || title.endsWith(` [${options.subject}]`),
+      );
+      if (!selected.length) {
+        console.log(
+          `Nothing to run: no test runs the code that changed since the last run, and none failed. \`builtwright run --all\` runs all ${selection.total}.`,
+        );
+        const lastRun: LastRun = {
+          fingerprint: scopeOf(loaded.settings, changesSince(project.root)).fingerprint,
+          passed: true,
+          flows: loaded.flows.map((flow) => flow.id),
+          failed: [],
+        };
+        writeIfChanged(join(project.work, LAST_RUN_FILE), `${JSON.stringify(lastRun, null, 2)}\n`);
+        recordRun(project.work, project.root, blobs, undefined, []);
+        return 0;
+      }
+      console.log(
+        `Affected: ${selected.length} of ${selection.total} tests (${selection.reasons.join("; ")}). \`--all\` runs every one.`,
+      );
+      grep = titlesGrep(selected);
+    }
+  }
+  const args = ["--grep", grep];
   if (options.quick) args.push("--grep-invert", `${TAG.SLOW}(?:\\s|$)`);
   if (options.headed) args.push("--headed");
   if (options.ui) args.push("--ui");
   const env: Record<string, string> = {};
+  if (before && blobs) {
+    env[RECORD_ENV] = prepareRecording(project.work, project.root, blobs);
+    env[CODE_ENV] = codeVersion(before, blobs);
+    env[CHECKPOINTS_ENV] = join(project.work, "checkpoints");
+  }
   if (options.readOnly) env[READ_ONLY_ENV] = "1";
   if (options.baseUrl) env[BASE_URL_ENV] = options.baseUrl;
   const reportFile = join(project.work, REPORT_DIR, REPORT_JSON);
@@ -85,6 +144,11 @@ export async function run(project: Project, options: RunOptions): Promise<number
   const settings = readSettings(project);
   if (!existsSync(reportFile) || !settings || options.ui) return status;
   const report = JSON.parse(readFileSync(reportFile, "utf8")) as FlowReport;
+  if (blobs) {
+    const everything = !flows.length && !options.grep && !options.subject;
+    const asked = selected ?? (everything && loaded ? loaded.flows.flatMap(titlesOf) : undefined);
+    recordRun(project.work, project.root, blobs, report, options.quick ? asked : undefined);
+  }
   if (!report.flows.length && (flows.length || options.subject)) {
     const asked = [...flows, ...(options.subject ? [`subject "${options.subject}"`] : [])];
     console.error(`\nNo test matches ${asked.join(" with ")}.`);
