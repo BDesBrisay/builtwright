@@ -25,6 +25,10 @@ export type FlowResult = {
   failedIn?: string;
   notes: string[];
   durationMs: number;
+  /** How many times Playwright retried it. */
+  retries?: number;
+  /** The flow whose checkpoint it started from, when it skipped replaying its ancestors. */
+  checkpoint?: string;
   error?: string;
   steps: StepResult[];
 };

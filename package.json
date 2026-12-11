@@ -1,6 +1,6 @@
 {
   "name": "builtwright",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The verification layer for AI-written code: end-to-end flows plus a living product spec, kept up to date on every change.",
   "keywords": [
     "playwright",
