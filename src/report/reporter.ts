@@ -171,6 +171,8 @@ export default class BuiltWrightReporter implements Reporter {
       ...(failedAt >= 0 && chain[failedAt] !== flowId ? { failedIn: chain[failedAt] } : {}),
       notes: [...new Set(result.annotations.filter((n) => n.type === NOTE).map((n) => n.description ?? ""))],
       durationMs: result.duration,
+      ...(result.retry ? { retries: result.retry } : {}),
+      ...(restored ? { checkpoint: restored } : {}),
       error: clean(result.error?.message),
       steps,
     };

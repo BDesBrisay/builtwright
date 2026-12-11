@@ -25,6 +25,7 @@ Developers who build web apps with coding agents, and the agents themselves. The
 - `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.
 - `src/report/` is the Playwright reporter: the terminal output, `report.md`, screenshots and the timings that order the next run.
 - `src/spec.ts` and `src/meta.ts` generate and compare the Behavior section.
+- `src/metrics.ts` records each command, and each test a run ran, as spans in `~/.builtwright/metrics/events.jsonl`, shared by every project on the machine and never sent anywhere. `src/cli/stats.ts` is `stats`, which sums them up.
 - `src/cli/` has a file per command. `check.ts` is the guard that hooks and CI run; `handoff.ts` is `status` and `log`; `prove.ts` runs flows against the code from before a change.
 - `templates/` is what `init` writes into a project. `docs/` is the website, served from `main`.
 
@@ -40,7 +41,7 @@ Node 22, Python 3 and Chromium (`npx playwright install chromium`). `npm ci`, th
 ## Conventions
 
 - A change to `src/` or `templates/` comes with a flow change and a work-log entry.
-- Flows test the CLI by running it in a throwaway project (`flows/project.ts`). `selftest/run.mjs` drives the longer loop through hooks and CI.
+- Flows test the CLI by running it in a throwaway project (`flows/project.ts`), with its own `BUILTWRIGHT_HOME` so tests never write to the developer's usage log. `selftest/run.mjs` drives the longer loop through hooks and CI.
 - Existing projects keep working: new behavior is opt-in, by a config value or by a file existing.
 - Comments say why. Messages tell an agent what to do next.
 
@@ -58,6 +59,7 @@ cli  Use BuiltWright in a project
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
 ├─ quick  Run the quick flows
+├─ stats  See how BuiltWright is doing
 └─ weak-checks  Find checks that don't prove what they claim
 site  Open the website
 └─ copy-install  Copy the install command
@@ -127,6 +129,16 @@ _Starts from `cli`._
 
 - a quick run skips the slow flow and says so
 - a full run includes it
+
+### `cli/stats`: See how BuiltWright is doing
+
+Every command appends its timing and results to a usage log on this machine, which `stats` sums up across projects. Nothing is sent anywhere, and `stats off` stops it.
+
+_Starts from `cli`._
+
+- each command records its duration, project and result, with a span per test
+- `stats` sums up the commands, runs, tests and errors
+- after `stats off` nothing more is recorded
 
 ### `cli/weak-checks`: Find checks that don't prove what they claim
 

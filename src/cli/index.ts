@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { REPORT_DIR } from "../config.js";
+import { type Attrs, projectAttrs, startUsage, usage, writeSpans } from "../metrics.js";
 import { renderMarkdown } from "../report/markdown.js";
 import { behaviorNear, REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
@@ -13,6 +14,7 @@ import { type Hook, init } from "./init.js";
 import { findProject, shown, UserError } from "./project.js";
 import { prove } from "./prove.js";
 import { run } from "./run.js";
+import { stats } from "./stats.js";
 
 const USAGE = `builtwright: end-to-end flows and a living product spec, for every change.
 
@@ -38,6 +40,11 @@ Usage: npx builtwright <command>
   report                   Print the last run's evidence as markdown, for a PR
       [--summary]          Just the verdict and table, for a chat reply
       [--image-base url]   Prefix screenshot links, e.g. where CI uploaded them
+  stats                    Summarize this machine's BuiltWright usage across all projects,
+      [--since 7d|date]    from the local log in ~/.builtwright/metrics. Nothing is sent
+      [--project name]     anywhere.
+      [--json]
+  stats off|on|path        Stop or resume recording, or print where the log is
 
 Options:
   -c, --config <file>      The config file (default: builtwright.config.ts)
@@ -72,6 +79,9 @@ async function main(argv: string[]): Promise<number> {
       hook: { type: "string" },
       "image-base": { type: "string" },
       summary: { type: "boolean", default: false },
+      since: { type: "string" },
+      project: { type: "string" },
+      json: { type: "boolean", default: false },
     },
   });
   const [command, ...targets] = positionals;
@@ -84,6 +94,18 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command || values.help ? 0 : 1;
   }
+
+  if (command === "stats") {
+    return stats({ action: targets[0], since: values.since, project: values.project, json: values.json });
+  }
+  startUsage(command, {
+    ...baseAttrs(),
+    ...projectAttrs(process.cwd()),
+    "builtwright.flags": Object.entries(values)
+      .filter(([name, value]) => value !== undefined && value !== false && name !== "note")
+      .map(([name]) => `--${name}`),
+    "builtwright.passthrough": dashDash >= 0 || undefined,
+  });
 
   if (command === "init") {
     const hooks =
@@ -101,6 +123,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const project = findProject(process.cwd(), values.config);
+  usage?.set(projectAttrs(project.root));
 
   if (command === "run") {
     return run(project, {
@@ -134,13 +157,17 @@ async function main(argv: string[]): Promise<number> {
     if (values.hook) {
       if (values.hook !== "cursor" && values.hook !== "claude")
         throw new UserError("--hook takes cursor or claude");
-      return runHook(values.hook, () => check(project, { base: values.base, ci: false, requireRun: true }));
+      return runHook(values.hook, () =>
+        recordCheck(check(project, { base: values.base, ci: false, requireRun: true })),
+      );
     }
-    const result = check(project, {
-      base: values.base,
-      ci: values.ci || !!process.env.CI,
-      requireRun: false,
-    });
+    const result = recordCheck(
+      check(project, {
+        base: values.base,
+        ci: values.ci || !!process.env.CI,
+        requireRun: false,
+      }),
+    );
     for (const note of result.notes) console.log(`• ${note}`);
     for (const warning of result.warnings) console.log(`! ${warning}`);
     if (result.behavior.length) {
@@ -173,8 +200,52 @@ async function main(argv: string[]): Promise<number> {
   throw new UserError(`Unknown command "${command}".\n\n${USAGE}`);
 }
 
+function recordCheck<T extends ReturnType<typeof check>>(result: T): T {
+  usage?.set({
+    "check.problems": result.problems.length,
+    "check.warnings": result.warnings.length,
+    "check.behavior_changes": result.behavior.length,
+  });
+  return result;
+}
+
+function baseAttrs(): Attrs {
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  return {
+    "builtwright.version": pkg.version,
+    "process.runtime.version": process.version,
+    "os.type": process.platform,
+    "host.arch": process.arch,
+    "host.ci": !!process.env.CI,
+    "env.tty": !!process.stdout.isTTY,
+    // A best guess at who ran the command, from variables the agents set.
+    "env.agent": process.env.CLAUDECODE
+      ? "claude-code"
+      : process.env.CURSOR_AGENT
+        ? "cursor"
+        : process.env.CODEX_SANDBOX || process.env.CODEX_HOME
+          ? "codex"
+          : undefined,
+  };
+}
+
+const firstLine = (text: string) => (text.split("\n")[0] ?? "").slice(0, 200);
+
+/** Appends this command's spans to the local log. Says once, on a terminal, where it is. */
+function finishUsage(attrs: Attrs): void {
+  if (!usage) return;
+  usage.set(attrs);
+  const first = writeSpans(usage.spans());
+  if (first && process.stderr.isTTY) {
+    console.error(
+      `\nbuiltwright keeps local usage stats in ${first}. They never leave this machine. \`builtwright stats\` shows them; \`builtwright stats off\` stops it.`,
+    );
+  }
+}
+
 try {
   process.exitCode = await main(process.argv.slice(2));
+  finishUsage({ "builtwright.exit_code": process.exitCode });
 } catch (error) {
   if (
     error instanceof UserError ||
@@ -182,5 +253,17 @@ try {
   ) {
     console.error(error.message);
     process.exitCode = 1;
-  } else throw error;
+    finishUsage({
+      "builtwright.exit_code": 1,
+      "builtwright.error": "user",
+      "builtwright.error_message": firstLine(error.message),
+    });
+  } else {
+    finishUsage({
+      "builtwright.exit_code": 1,
+      "builtwright.error": "crash",
+      "builtwright.error_message": firstLine(String(error instanceof Error ? error.message : error)),
+    });
+    throw error;
+  }
 }
