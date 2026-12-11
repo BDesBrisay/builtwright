@@ -11,13 +11,15 @@ const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const cli = join(repo, "dist", "cli", "index.js");
 const dir = mkdtempSync(join(tmpdir(), "builtwright-selftest-"));
 const keep = process.argv.includes("--keep");
+// Usage stats go to a home of the self-test's own, not the developer's.
+const home = mkdtempSync(join(tmpdir(), "builtwright-selftest-home-"));
 
 function sh(command, args, input) {
   const result = spawnSync(command, args, {
     cwd: dir,
     encoding: "utf8",
     input,
-    env: { ...process.env, CI: "" },
+    env: { ...process.env, CI: "", BUILTWRIGHT_HOME: home, BUILTWRIGHT_METRICS: "" },
   });
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
 }
@@ -298,4 +300,5 @@ try {
 } finally {
   if (keep) console.log(`kept ${dir}`);
   else rmSync(dir, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
 }

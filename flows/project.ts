@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 const repo = process.cwd();
 
 /** What a project's own shell would have, without this run's Playwright, builtwright and CI settings. */
-const env = Object.fromEntries(
+const shellEnv = Object.fromEntries(
   Object.entries(process.env).filter(
     ([name]) =>
       !/^(?:CI|GITHUB_\w+|PORT|NO_COLOR|FORCE_COLOR|(?:TEST|PW|PLAYWRIGHT_TEST|BUILTWRIGHT)_\w+)$/.test(name),
@@ -19,7 +19,13 @@ export type Project = ReturnType<typeof createProject>;
 /** A git repo holding the todo app and its flows, deleted when the test's page closes. */
 export function createProject(page: Page) {
   const dir = mkdtempSync(join(tmpdir(), "builtwright-flow-"));
-  page.once("close", () => rmSync(dir, { recursive: true, force: true }));
+  // Usage stats go to a home of the project's own, not the developer's.
+  const home = mkdtempSync(join(tmpdir(), "builtwright-home-"));
+  const env = { ...shellEnv, BUILTWRIGHT_HOME: home };
+  page.once("close", () => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
   cpSync(join(repo, "selftest/fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@playwright"), { recursive: true });
   for (const pkg of ["@playwright/test", "playwright", "playwright-core", "typescript"]) {
@@ -68,5 +74,11 @@ export function createProject(page: Page) {
       if (status) throw new Error(out);
     },
     git: (...args: string[]) => sh("git", args),
+    /** The usage spans the CLI recorded for this project. */
+    spans: () =>
+      readFileSync(join(home, "metrics/events.jsonl"), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { kind: string; name: string; attrs: Record<string, unknown> }),
   };
 }

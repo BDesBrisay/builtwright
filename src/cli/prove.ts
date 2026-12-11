@@ -4,6 +4,7 @@ import { basename, join, relative } from "node:path";
 import { isUp, PORT_MARK } from "../app.js";
 import { REPORT_DIR } from "../config.js";
 import { exactGrep } from "../flow.js";
+import { usage } from "../metrics.js";
 import { REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
 import { scopeOf } from "./check.js";
@@ -22,6 +23,7 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
     throw new UserError("`prove` starts the old version of the app, so the config needs `app.command`.");
   const { flowFiles } = scopeOf(settings, changes);
   const ids = flows.filter((flow) => flowFiles.includes(flow.file)).map((flow) => flow.id);
+  usage?.set({ "prove.flows": ids.length });
   if (!ids.length) {
     console.log(`No flow changed since ${changes.base.ref}, so there's nothing to prove.`);
     return 0;
@@ -68,6 +70,12 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
       );
     }
     let unclear = 0;
+    usage?.set({
+      "prove.proved": report.flows.filter(
+        (f) => f.outcome === "unexpected" && f.steps.length > 0 && !f.failedIn,
+      ).length,
+      "prove.passes_without_change": report.flows.filter((f) => f.outcome === "expected").length,
+    });
     for (const flow of report.flows) {
       const reached = flow.steps.length > 0 && !flow.failedIn;
       if (flow.outcome === "expected") {
@@ -83,6 +91,7 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
         );
       }
     }
+    usage?.set({ "prove.unclear": unclear });
     return unclear ? 1 : 0;
   } finally {
     git(gitRoot, ["worktree", "remove", "--force", old]);
