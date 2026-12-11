@@ -2,7 +2,7 @@
 
 <h1 align="center">BuiltWright</h1>
 
-<p align="center"><strong>Every change your agents make, logged and proven.</strong></p>
+<p align="center"><strong>Browser tests for AI-written code.</strong></p>
 
 <p align="center"><a href="https://bdesbrisay.github.io/builtwright/">Website</a> · <a href="https://www.npmjs.com/package/builtwright">npm</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
 
