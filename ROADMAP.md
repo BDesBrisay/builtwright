@@ -8,6 +8,8 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Next
 
+- Use `builtwright stats` across local projects to find what to improve: slow runs, flaky tests, affected-only runs that pick too much or fall back to everything.
+
 - Use them in a real project with slow, stateful flows, and measure the difference.
 - Publish the package to npm. The website already says `npm install -D builtwright`.
 
