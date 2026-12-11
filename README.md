@@ -234,8 +234,17 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 | `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                                                                                                    |
 | `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in                                                                                                                                                                                   |
 | `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                                                                                              |
+| `npx builtwright stats`         | Summarize this machine's BuiltWright usage across all projects. `--since 7d`, `--project <name>`, `--json`; `stats off`, `stats on`, `stats path`                                                                                     |
 
 `flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c builtwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
+
+## Usage stats
+
+BuiltWright keeps a log of how it's doing on your machine, so you can see where it's slow, flaky or picking the wrong tests. Every command appends a line to `~/.builtwright/metrics/events.jsonl`: the command, how long it took, the project, the BuiltWright version, and for `run` which tests it picked and why, how each one did, retries and checkpoints. The log is shared by every project on the machine. **Nothing is ever sent anywhere**; there's no network code involved.
+
+`npx builtwright stats` sums it up: commands and their timings, affected-only selection, pass, fail and flaky rates, each project, the slowest, flakiest and most failing tests, and errors. `--since 7d` and `--project <name>` narrow it, and `--json` prints the numbers.
+
+To stop recording, run `npx builtwright stats off`, or set `BUILTWRIGHT_METRICS=0` or `DO_NOT_TRACK=1`. It's off in CI unless `BUILTWRIGHT_METRICS=1`. `BUILTWRIGHT_HOME` moves the folder. Each line is a span (`trace_id`, `span_id`, `parent_id`, `name`, `kind`, `start`, `end`, `duration_s`, `attrs`), one for the command and one for each test it ran, so any JSONL tool can read it.
 
 ## Config
 

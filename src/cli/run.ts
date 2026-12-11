@@ -6,6 +6,7 @@ import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings } from "../config.js";
 import { RECORD_ENV } from "../coverage.js";
 import { discoverFlows, FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
 import { flowGrep, TAG } from "../flow.js";
+import { usage } from "../metrics.js";
 import { READ_ONLY_ENV } from "../register.js";
 import { REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
@@ -85,14 +86,31 @@ export async function run(project: Project, options: RunOptions): Promise<number
       `Nothing answers at ${before.baseURL}, and the config doesn't start the app. Start it first; PRODUCT.md says how.`,
     );
   }
-  if (before?.startsApp && !options.baseUrl && !process.env.CI && (await isUp(before.baseURL))) {
-    console.log(`Using the app already running at ${before.baseURL}. Make sure it's this project.`);
-  }
+  const reused = !!before?.startsApp && !options.baseUrl && !process.env.CI && (await isUp(before.baseURL));
+  if (reused)
+    console.log(`Using the app already running at ${before?.baseURL}. Make sure it's this project.`);
   const flows = options.flows.flatMap((arg) => resolveFlow(flowIdOf(arg, project, before), before));
 
   // Locally, with no flows named, run only what the changes affect. CI runs everything.
   const affectedOnly = !process.env.CI && !options.all && !flows.length && !options.grep && !options.ui;
   let grep = options.grep ?? flowGrep({ flows, subject: options.subject });
+  usage?.set({
+    "run.mode": options.ui
+      ? "ui"
+      : flows.length
+        ? "named"
+        : options.grep
+          ? "grep"
+          : affectedOnly
+            ? "affected"
+            : "all",
+    "run.flows_named": flows.length || undefined,
+    "run.quick": options.quick || undefined,
+    "run.headed": options.headed || undefined,
+    "run.read_only": options.readOnly || undefined,
+    "run.subject": options.subject,
+    "run.app": external ? "external" : reused ? "reused" : before?.startsApp ? "started" : "unknown",
+  });
   const blobs = before ? currentBlobs(project.root) : undefined;
   // The tests the changes since the last run affect. A run that leaves some of them out, such as
   // one with flows named, keeps them due for the next run instead of forgetting the change.
@@ -109,12 +127,21 @@ export async function run(project: Project, options: RunOptions): Promise<number
   if (loaded && blobs) {
     const selection = selectAffected(loaded.settings, project.work, loaded.flows, blobs);
     due = selection.all ? loaded.flows.flatMap(titlesOf) : selection.titles;
+    usage?.set({
+      "selection.all": selection.all,
+      "selection.reason": selection.all ? selection.reason : undefined,
+      "selection.reasons": selection.all ? undefined : selection.reasons,
+      "selection.total": selection.all ? due.length : selection.total,
+      "selection.due": due.length,
+    });
     if (affectedOnly && selection.all) console.log(`Running every test: ${selection.reason}.`);
     else if (affectedOnly && !selection.all) {
       const selected = selection.titles.filter(
         (title) => !options.subject || title.endsWith(` [${options.subject}]`),
       );
+      usage?.set({ "selection.selected": selected.length });
       if (!selected.length) {
+        usage?.set({ "run.nothing_to_run": true });
         console.log(
           `Nothing to run: no test runs the code that changed since the last run, and none failed. \`builtwright run --all\` runs all ${selection.total}.`,
         );
@@ -148,13 +175,16 @@ export async function run(project: Project, options: RunOptions): Promise<number
   if (options.baseUrl) env[BASE_URL_ENV] = options.baseUrl;
   const reportFile = join(project.work, REPORT_DIR, REPORT_JSON);
   rmSync(reportFile, { force: true });
+  const playwrightStart = Date.now();
   const result = project.playwright([...args, ...options.rest], env);
   const status = result.status ?? 1;
+  usage?.set({ "playwright.exit_code": status, "playwright.wall_s": (Date.now() - playwrightStart) / 1000 });
   if (options.quick) console.log("Quick run: skipped the flows marked slow. Run them all before you merge.");
 
   const settings = readSettings(project);
   if (!existsSync(reportFile) || !settings || options.ui) return status;
   const report = JSON.parse(readFileSync(reportFile, "utf8")) as FlowReport;
+  if (usage) usage.report = report;
   if (blobs) recordRun(project.work, project.root, blobs, report, due);
   if (!report.flows.length && (flows.length || options.subject)) {
     const asked = [...flows, ...(options.subject ? [`subject "${options.subject}"`] : [])];
