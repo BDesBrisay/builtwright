@@ -147,6 +147,7 @@ export function summarize(all: readonly Span[], options: { since?: number; proje
     if (app) apps.set(app, (apps.get(app) ?? 0) + 1);
   }
 
+  const labels = projectLabels([...projects.values()]);
   const perTest = new Map<
     string,
     {
@@ -162,7 +163,7 @@ export function summarize(all: readonly Span[], options: { since?: number; proje
   >();
   for (const span of tests) {
     const command = commandOf.get(span.trace_id);
-    const project = String(command?.attrs["project.name"] ?? "unknown");
+    const project = labels.get(String(command?.attrs["project.id"] ?? "unknown")) ?? "unknown";
     const key = `${command?.attrs["project.id"]}\u0000${span.name}`;
     const t = perTest.get(key) ?? {
       project,
@@ -265,6 +266,7 @@ export function summarize(all: readonly Span[], options: { since?: number; proje
       .map((p) => ({
         id: p.id,
         name: p.name,
+        label: labels.get(p.id) ?? p.name,
         root: p.root,
         commands: p.commands,
         runs: p.runs,
@@ -302,6 +304,33 @@ export function summarize(all: readonly Span[], options: { since?: number; proje
 }
 
 export type Summary = ReturnType<typeof summarize>;
+
+/**
+ * A name per project for the tables. Projects that share a name, such as a checkout and its
+ * worktree, get the end of their folder's path after it, as much as tells them apart.
+ */
+export function projectLabels(projects: readonly { id: string; name: string; root: string }[]) {
+  const labels = new Map<string, string>();
+  for (const p of projects) {
+    const same = projects.filter((other) => other.name === p.name);
+    if (same.length < 2) {
+      labels.set(p.id, p.name);
+      continue;
+    }
+    const parts = (root: string) => root.split(/[\\/]/).filter(Boolean);
+    const mine = parts(p.root);
+    // A folder named after the project says nothing: start one level up from it.
+    let depth = mine.at(-1) === p.name ? 2 : 1;
+    const tail = (root: string, n: number) => parts(root).slice(-n).join("/");
+    while (
+      depth < mine.length &&
+      same.some((other) => other.id !== p.id && tail(other.root, depth) === tail(p.root, depth))
+    )
+      depth++;
+    labels.set(p.id, `${p.name} (${tail(p.root, depth) || p.id})`);
+  }
+  return labels;
+}
 
 export const duration = (seconds: number) =>
   seconds < 1
@@ -406,7 +435,7 @@ export function renderStats(s: Summary, where: string): string {
     table(
       ["project", "commands", "runs", "passed", "tests", "p50 run", "last used"],
       s.projects.map((p) => [
-        p.name,
+        p.label,
         p.commands,
         p.runs,
         pct(p.runsPassed, p.runs),
