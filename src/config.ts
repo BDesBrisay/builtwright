@@ -58,6 +58,8 @@ export const SETTINGS_FILE = "settings.json";
 const ENTRY_FILE = "flows.spec.ts";
 const SETUP_ENTRY_FILE = "setup.spec.ts";
 export const BEHAVIOR_FILE = "behavior.md";
+/** Where `toHaveScreenshot` baselines live, under the flows directory. */
+export const SCREENSHOTS_DIR = "__screenshots__";
 const AUTH_FILE = "auth.json";
 /** How long each test took when it last passed, in milliseconds. */
 export const DURATIONS_FILE = "durations.json";
@@ -188,6 +190,9 @@ export function defineConfig(options: BuiltWrightOptions = {}): PlaywrightTestCo
   return {
     testDir: work,
     outputDir: join(work, "test-results"),
+    // Baselines for `toHaveScreenshot` sit with the flows, so they're committed: CI compares against
+    // them, and `prove` takes them to the old version of the app.
+    snapshotPathTemplate: join(flowsDir, SCREENSHOTS_DIR, "{testName}", "{arg}{-snapshotSuffix}{ext}"),
     fullyParallel: true,
     forbidOnly: ci,
     retries: ci ? 1 : 0,
