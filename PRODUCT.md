@@ -54,6 +54,7 @@ _Generated from the flows by `builtwright check`. Edit the flows, not this secti
 ```
 cli  Use BuiltWright in a project
 ├─ affected  Run only the affected tests
+├─ affected-built  Run only the affected tests of a built app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
 ├─ own-servers  Run flows in parallel, each against its own server
@@ -85,6 +86,15 @@ _Starts from `cli`. Slow._
 - lines that ran before a reload count: changing the checkbox handler runs the complete flow
 - adding a function nothing calls runs no test
 - a change to server code no test loads runs every test
+
+### `cli/affected-built`: Run only the affected tests of a built app
+
+When the page runs a minified bundle instead of the source files, `run` reads the bundle's source map to see which source lines each test ran, so a change still runs only the tests it affects. Without a source map it runs everything and says to turn source maps on.
+
+_Starts from `cli`. Slow._
+
+- a change to the Clear completed handler runs only the clear flow and its parent
+- without a source map, a change runs every test and says to turn source maps on
 
 ### `cli/checkpoint`: Start children from a checkpoint
 
