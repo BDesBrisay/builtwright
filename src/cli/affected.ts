@@ -37,6 +37,8 @@ export type AffectedMap = {
   failing: string[];
   /** Tests a run picked but didn't get to, such as `@slow` ones in a quick run. */
   pending: string[];
+  /** The app's built scripts with no source map that tests loaded lately, newest last. */
+  built?: string[];
 };
 
 export type Selection =
@@ -160,7 +162,7 @@ export function selectAffected(
 ): Selection {
   const map = readMap(work);
   if (!map || !Object.keys(map.tests).length) {
-    return { all: true, reason: "no record yet of what each test runs" };
+    return { all: true, reason: "no test has recorded what it runs yet (this run records it)" };
   }
   const root = settings.root;
   const flowsDir = toPosix(relative(root, settings.flowsDir));
@@ -244,9 +246,12 @@ export function selectAffected(
   for (const file of unmapped) {
     const covering = flows.filter((flow) => flow.covers.length && matchesAny(file, flow.covers));
     if (!covering.length) {
+      const bundle = map.built?.at(-1);
       return {
         all: true,
-        reason: `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those`,
+        reason: bundle
+          ? `${file} changed, and no test loads it in the browser. The page runs built scripts with no source map (${bundle.replace(/^https?:\/\/[^/]+/, "")}), so the run can't see which source they came from. If ${file} is part of them, turn source maps on in the build (Vite: \`build: { sourcemap: true }\`, or "hidden"); if not, add it to the \`covers\` of the flows that exercise it`
+          : `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those`,
       };
     }
     subtree(
@@ -301,10 +306,12 @@ export function recordRun(
   const map: AffectedMap = readMap(work) ?? { tests: {}, snapshot: {}, failing: [], pending: [] };
   const parts = join(work, DIR, PARTS_DIR);
   const recorded: Record<string, string> = {};
+  const built: string[] = [];
   if (existsSync(parts)) {
     for (const name of readdirSync(parts)) {
       const use = JSON.parse(readFileSync(join(parts, name), "utf8")) as TestUse;
       map.tests[use.title] = use.files;
+      built.push(...(use.built ?? []));
       for (const [file, { blob }] of Object.entries(use.files)) recorded[file] = blob;
     }
     rmSync(parts, { recursive: true, force: true });
@@ -319,5 +326,6 @@ export function recordRun(
   map.failing = [...new Set([...map.failing.filter((t) => !ranTitles.has(t)), ...failed])];
   map.pending = [...new Set([...map.pending, ...(selected ?? [])])].filter((t) => !ranTitles.has(t));
   map.snapshot = blobs;
+  if (built.length) map.built = [...new Set([...(map.built ?? []), ...built].reverse())].reverse().slice(-5);
   writeIfChanged(mapPath(work), `${JSON.stringify(map)}\n`);
 }

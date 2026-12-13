@@ -196,6 +196,8 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
   export default defineFlow({ title: "Check out", covers: ["server/orders/**"], run: async () => {} });
   ```
 
+  An app that serves a built bundle (`vite build`, webpack, rolldown) works the same when the build writes source maps: `run` reads them to see which source lines each test ran. Turn them on with Vite's `build: { sourcemap: true }`, or `"hidden"` to leave the comment out of the bundle; `run` then looks for `<bundle>.map` next to it. Without them, a change to a bundled file runs everything, and `run` says so.
+
   CI runs every test, and so does `run --all`. An agent's keep-or-discard gate can use plain `run`: it's green only when every affected test passes.
 
 - **Checkpoints.** Every test replays its chain of parent flows, which is what makes it independent, and also what makes deep trees slow. A flow marked `checkpoint: true` saves where it left the browser (cookies, local storage, the page's path and what `run` returned) the first time a test gets past it, and the tests under it start there instead, until the app's code changes. The flow's own test still replays everything, so the shortcut is checked on every run. Use it only when the children can share that state; when the state lives on the server, give a `restore` function that rebuilds it fast, for example through the app's API, and returns what `run` would:

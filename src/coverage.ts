@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import type { Browser, BrowserContext, BrowserType, Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import type { Browser, BrowserContext, BrowserType, Page, Response } from "@playwright/test";
 
 /**
  * What each test runs, recorded while `builtwright run` runs it, so the next run can pick only
  * the tests a change can affect. In Chromium it records which lines of each script ran; for
  * anything else the page loads (other browsers, CSS, HTML, scripts the dev server transforms) it
- * records the whole file.
+ * records the whole file. A built script with a source map counts as the sources it came from, line by
+ * line where the map carries their content.
  */
 
 /** Set by `builtwright run`: the app files to watch for, as a JSON file. Without it, nothing is recorded. */
@@ -19,7 +21,8 @@ export type FilesList = { root: string; files: string[]; parts: string };
 export type LineRanges = [number, number][];
 /** Per file: the content's git blob id, and the lines that ran, or none for "the whole file". */
 export type FileUse = { blob: string; lines?: LineRanges };
-export type TestUse = { title: string; files: Record<string, FileUse> };
+/** `built`: the app's own scripts that map to no project file and have no source map. */
+export type TestUse = { title: string; files: Record<string, FileUse>; built?: string[] };
 
 /** The id git gives this content: `git hash-object`. */
 export const blobId = (content: Buffer | string) => {
@@ -33,11 +36,16 @@ type V8Function = { ranges: { startOffset: number; endOffset: number; count: num
  * The lines that ran, from V8's block coverage. Ranges are nested and come outer first, so
  * painting them in order leaves each character marked by its innermost block.
  */
-export function executedLines(source: string, functions: readonly V8Function[]): LineRanges {
+function paint(source: string, functions: readonly V8Function[]): Uint8Array {
   const ran = new Uint8Array(source.length);
   for (const fn of functions) {
     for (const range of fn.ranges) ran.fill(range.count > 0 ? 1 : 0, range.startOffset, range.endOffset);
   }
+  return ran;
+}
+
+export function executedLines(source: string, functions: readonly V8Function[]): LineRanges {
+  const ran = paint(source, functions);
   const ranges: LineRanges = [];
   let line = 1;
   let lineRan = false;
@@ -56,6 +64,186 @@ export function executedLines(source: string, functions: readonly V8Function[]):
   }
   close();
   return ranges;
+}
+
+const toRanges = (lines: Iterable<number>): LineRanges =>
+  unionLines(
+    [],
+    [...lines].map((line): [number, number] => [line, line]),
+  );
+
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** A source map's `mappings`: per generated line, segments of [column, source, source line (0-based)]. */
+export function decodeMappings(mappings: string): number[][][] {
+  const lines: number[][][] = [];
+  let source = 0;
+  let sourceLine = 0;
+  for (const line of mappings.split(";")) {
+    const segments: number[][] = [];
+    let column = 0;
+    for (const text of line.split(",")) {
+      if (!text) continue;
+      const fields: number[] = [];
+      let value = 0;
+      let shift = 0;
+      for (const char of text) {
+        const digit = BASE64.indexOf(char);
+        if (digit < 0) return lines;
+        value += (digit & 31) * 2 ** shift;
+        if (digit & 32) shift += 5;
+        else {
+          fields.push(value % 2 ? -Math.floor(value / 2) : value / 2);
+          value = 0;
+          shift = 0;
+        }
+      }
+      column += fields[0] ?? 0;
+      if (fields.length < 4) {
+        segments.push([column]);
+        continue;
+      }
+      source += fields[1]!;
+      sourceLine += fields[2]!;
+      segments.push([column, source, sourceLine]);
+    }
+    lines.push(segments.sort((a, b) => a[0]! - b[0]!));
+  }
+  return lines;
+}
+
+/**
+ * The source lines that ran, per source index, from V8's coverage of a built script and its source
+ * map. A source line ran when any code mapped to it did.
+ */
+export function mappedLines(
+  source: string,
+  functions: readonly V8Function[],
+  mappings: string,
+): Map<number, LineRanges> {
+  const ran = paint(source, functions);
+  const used = new Map<number, Set<number>>();
+  let start = 0;
+  for (const segments of decodeMappings(mappings)) {
+    if (start > source.length) break;
+    const newline = source.indexOf("\n", start);
+    const end = newline < 0 ? source.length : newline;
+    segments.forEach((segment, i) => {
+      if (segment.length < 3) return;
+      const from = start + segment[0]!;
+      const to = Math.min(end, start + (segments[i + 1]?.[0] ?? end - start));
+      for (let at = from; at < to; at++) {
+        if (ran[at] && !/\s/.test(source[at]!)) {
+          if (!used.has(segment[1]!)) used.set(segment[1]!, new Set());
+          used.get(segment[1]!)!.add(segment[2]! + 1);
+          break;
+        }
+      }
+    });
+    start = end + 1;
+  }
+  return new Map([...used].map(([index, lines]) => [index, toRanges(lines)]));
+}
+
+export type SourceMap = {
+  sources: (string | null)[];
+  sourcesContent?: (string | null)[];
+  sourceRoot?: string;
+  mappings: string;
+};
+
+const maps = new Map<string, Promise<SourceMap | undefined>>();
+
+const fetchMap = (url: string) => {
+  if (!maps.has(url)) {
+    maps.set(
+      url,
+      fetch(url, { signal: AbortSignal.timeout(5000) })
+        .then((response) => (response.ok ? (response.json() as Promise<SourceMap>) : undefined))
+        .then((map) =>
+          map && typeof map.mappings === "string" && Array.isArray(map.sources) ? map : undefined,
+        )
+        .catch(() => undefined),
+    );
+  }
+  return maps.get(url)!;
+};
+
+/**
+ * A script's source map and where it lives: inline in its `sourceMappingURL` comment, at the URL
+ * the comment names, or next to the script as `<script>.map` (a "hidden" source map).
+ */
+export async function sourceMapOf(
+  url: string,
+  source: string,
+): Promise<{ map: SourceMap; url: string } | undefined> {
+  const at = source.lastIndexOf("sourceMappingURL=");
+  const ref =
+    at >= 0 && /\/[/*][#@]\s*$/.test(source.slice(Math.max(0, at - 8), at))
+      ? source
+          .slice(at + "sourceMappingURL=".length)
+          .match(/^\S+/)?.[0]
+          ?.replace(/\*\/$/, "")
+      : undefined;
+  if (ref?.startsWith("data:")) {
+    const comma = ref.indexOf(",");
+    const header = ref.slice(0, comma);
+    const body = ref.slice(comma + 1);
+    try {
+      const text = header.endsWith(";base64")
+        ? Buffer.from(body, "base64").toString("utf8")
+        : decodeURIComponent(body);
+      const map = JSON.parse(text) as SourceMap;
+      return typeof map.mappings === "string" && Array.isArray(map.sources) ? { map, url } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  let mapUrl: string;
+  try {
+    mapUrl = new URL(ref ?? `${new URL(url).pathname.split("/").at(-1)}.map`, url).href;
+  } catch {
+    return undefined;
+  }
+  if (!/^https?:/.test(mapUrl)) return undefined;
+  const map = await fetchMap(mapUrl);
+  return map ? { map, url: mapUrl } : undefined;
+}
+
+/** The project file each of a source map's sources is, by its index. */
+export function sourceFiles(
+  map: SourceMap,
+  mapUrl: string,
+  root: string,
+  files: readonly string[],
+): Map<number, string> {
+  const found = new Map<number, string>();
+  const known = new Set(files);
+  map.sources.forEach((source, index) => {
+    if (!source) return;
+    const path = `${map.sourceRoot ? `${map.sourceRoot.replace(/\/?$/, "/")}` : ""}${source}`;
+    let file: string | undefined;
+    if (path.startsWith("file://") || (isAbsolute(path) && !path.startsWith("/@fs/"))) {
+      try {
+        const absolute = path.startsWith("file://") ? fileURLToPath(path) : path;
+        const inside = relative(root, absolute).split("\\").join("/");
+        if (known.has(inside)) file = inside;
+      } catch {}
+    }
+    if (!file && /^[a-z][\w+.-]*:\/\//i.test(path) && !/^https?:/i.test(path)) {
+      // Bundler schemes such as webpack:///./src/app.ts: the rest is relative to the project.
+      const inside = path.replace(/^[a-z][\w+.-]*:\/\/+[^/]*\/?/i, "").replace(/^(?:\.\/)+/, "");
+      if (known.has(inside)) file = inside;
+    }
+    if (!file) {
+      try {
+        const matches = filesFor(new URL(path, mapUrl).href, root, files);
+        if (matches.length === 1) file = matches[0];
+      } catch {}
+    }
+    if (file) found.set(index, file);
+  });
+  return found;
 }
 
 /** The project files a URL serves: by path suffix, or Vite's `/@fs/` absolute paths. */
@@ -105,7 +293,9 @@ class Recorder {
   readonly loaded = new Set<string>();
   /** Pages whose scripts V8 coverage doesn't see: their files count as wholly used. */
   readonly imprecise = new Set<string>();
-  private readonly pages = new Map<Page, { precise: boolean; onResponse: (r: { url(): string }) => void }>();
+  /** Where the pages came from: scripts from there are the app's own. */
+  readonly origins = new Set<string>();
+  private readonly pages = new Map<Page, { precise: boolean; onResponse: (r: Response) => void }>();
   private readonly contexts = new Set<BrowserContext>();
   private readonly browsers = new Set<Browser>();
   private readonly patched: Patched[] = [];
@@ -128,8 +318,13 @@ class Recorder {
     if (this.pages.has(page)) return;
     const entry = {
       precise: true,
-      onResponse: (response: { url(): string }) => {
+      onResponse: (response: Response) => {
         this.loaded.add(response.url());
+        if (response.request().resourceType() === "document") {
+          try {
+            this.origins.add(new URL(response.url()).origin);
+          } catch {}
+        }
         if (!entry.precise) this.imprecise.add(response.url());
       },
     };
@@ -233,6 +428,14 @@ class Recorder {
   }
 }
 
+const isOwn = (url: string, origins: ReadonlySet<string>) => {
+  try {
+    return origins.has(new URL(url).origin);
+  } catch {
+    return false;
+  }
+};
+
 /** Starts recording a test; the returned function stops and writes what it ran. */
 export async function startRecording(
   page: Page,
@@ -261,16 +464,35 @@ export async function startRecording(
     };
     // A script can load many times, on reloads and in other pages: the lines that ran add up.
     const whole = new Set<string>();
+    const built = new Set<string>();
+    const ran = (file: string, lines: LineRanges) => {
+      const content = read(file)!;
+      files[file] = { blob: blobId(content), lines: unionLines(files[file]?.lines ?? [], lines) };
+    };
     for (const script of recorder.scripts) {
-      for (const file of filesFor(script.url, list.root, list.files)) {
-        const content = read(file);
-        if (!content) continue;
-        const same = script.source !== undefined && script.source === content.toString("utf8");
-        if (!same) whole.add(file);
-        const lines = same ? executedLines(script.source!, script.functions) : [];
-        const before = files[file]?.lines ?? [];
-        files[file] = { blob: blobId(content), lines: unionLines(before, lines) };
+      const direct = filesFor(script.url, list.root, list.files).filter((file) => read(file));
+      const same = direct.filter((file) => script.source === read(file)!.toString("utf8"));
+      if (same.length) {
+        for (const file of same) ran(file, executedLines(script.source!, script.functions));
+        continue;
       }
+      // Built or transformed: the source map says which sources it holds and which of their lines ran.
+      const found = script.source === undefined ? undefined : await sourceMapOf(script.url, script.source);
+      const sources = found ? sourceFiles(found.map, found.url, list.root, list.files) : new Map();
+      if (found && sources.size) {
+        const lines = mappedLines(script.source!, script.functions, found.map.mappings);
+        for (const [index, file] of sources) {
+          if (!read(file)) continue;
+          if (found.map.sourcesContent?.[index] !== read(file)!.toString("utf8")) whole.add(file);
+          ran(file, lines.get(index) ?? []);
+        }
+        continue;
+      }
+      for (const file of direct) {
+        whole.add(file);
+        ran(file, []);
+      }
+      if (!direct.length && isOwn(script.url, recorder.origins)) built.add(script.url);
     }
     for (const url of recorder.loaded) {
       for (const file of filesFor(url, list.root, list.files)) {
@@ -282,7 +504,7 @@ export async function startRecording(
       const content = read(file);
       if (content) files[file] = { blob: blobId(content) };
     }
-    const use: TestUse = { title, files };
+    const use: TestUse = { title, files, ...(built.size ? { built: [...built] } : {}) };
     mkdirSync(list.parts, { recursive: true });
     writeFileSync(
       join(list.parts, `${createHash("sha1").update(title).digest("hex").slice(0, 16)}.json`),

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { changedLines, isNewFunction } from "../cli/affected.js";
 import { titlesGrep } from "../cli/run.js";
-import { blobId, executedLines, filesFor, unionLines } from "../coverage.js";
+import {
+  blobId,
+  decodeMappings,
+  executedLines,
+  filesFor,
+  mappedLines,
+  sourceFiles,
+  sourceMapOf,
+  unionLines,
+} from "../coverage.js";
 
 describe("executedLines", () => {
   const source = "function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\na();\n";
@@ -103,5 +112,64 @@ describe("titlesGrep", () => {
 describe("blobId", () => {
   it("is git's id for the content", () => {
     expect(blobId("hello\n")).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+  });
+});
+
+describe("source maps", () => {
+  it("decodes segments with their source and line", () => {
+    expect(decodeMappings("AAAA,IAAI;AACA;;K")).toEqual([
+      [
+        [0, 0, 0],
+        [4, 0, 0],
+      ],
+      [[0, 0, 1]],
+      [],
+      [[5]],
+    ]);
+  });
+
+  it("maps the code that ran in a built script back to its source lines", () => {
+    // One built line, "A;B;C", from three source lines; "B;" is a block that didn't run.
+    const functions = [
+      { ranges: [{ startOffset: 0, endOffset: 5, count: 1 }] },
+      { ranges: [{ startOffset: 2, endOffset: 4, count: 0 }] },
+    ];
+    expect(mappedLines("A;B;C", functions, "AAAA,EACA,EACA")).toEqual(
+      new Map([
+        [
+          0,
+          [
+            [1, 1],
+            [3, 3],
+          ],
+        ],
+      ]),
+    );
+  });
+
+  it("finds the project file each source is", () => {
+    const map = {
+      sources: [
+        "../../src/App.tsx",
+        "webpack:///./src/util.ts",
+        "/repo/src/main.ts",
+        "../../node_modules/x/x.js",
+      ],
+      mappings: "",
+    };
+    const files = ["src/App.tsx", "src/util.ts", "src/main.ts"];
+    expect(sourceFiles(map, "http://localhost:4173/assets/index-a1b2.js.map", "/repo", files)).toEqual(
+      new Map([
+        [0, "src/App.tsx"],
+        [1, "src/util.ts"],
+        [2, "src/main.ts"],
+      ]),
+    );
+  });
+
+  it("reads an inline source map", async () => {
+    const map = { version: 3, sources: ["a.js"], mappings: "AAAA" };
+    const source = `a();\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(map)).toString("base64")}\n`;
+    expect((await sourceMapOf("http://localhost/a.js", source))?.map.sources).toEqual(["a.js"]);
   });
 });

@@ -74,6 +74,8 @@ export function createProject(page: Page) {
       if (status) throw new Error(out);
     },
     git: (...args: string[]) => sh("git", args),
+    /** Runs a command in the project's folder. */
+    exec: (command: string, ...args: string[]) => sh(command, args),
     /** The usage spans the CLI recorded for this project. */
     spans: () =>
       readFileSync(join(home, "metrics/events.jsonl"), "utf8")
