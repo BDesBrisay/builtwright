@@ -36,7 +36,7 @@ Node 22, Python 3 and Chromium (`npx playwright install chromium`). `npm ci`, th
 - `npm run verify` runs lint, types, unit tests and the self-test.
 - `npm run build && npx builtwright run` runs the flows. They use the built CLI in `dist/`, so build first.
 
-`npx builtwright prove` can't test BuiltWright's own changes: the old version it checks out isn't built.
+`npx builtwright prove` builds the old version with `npm run build` first (`prove.build` in the config), so it tests BuiltWright's own changes too.
 
 ## Conventions
 
