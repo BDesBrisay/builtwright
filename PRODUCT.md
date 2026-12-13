@@ -19,7 +19,7 @@ Developers who build web apps with coding agents, and the agents themselves. The
 
 ## Architecture
 
-- `src/config.ts` turns `builtwright.config.ts` into a Playwright config, and writes the one test file Playwright runs (`.builtwright/flows.spec.ts`, from `src/discover.ts`).
+- `src/config.ts` turns `builtwright.config.ts` into a Playwright config (screenshot baselines go in `flows/__screenshots__/`), and writes the one test file Playwright runs (`.builtwright/flows.spec.ts`, from `src/discover.ts`).
 - `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first, or starts from the deepest ancestor with a usable checkpoint (`src/checkpoint.ts`).
 - `src/coverage.ts` records, in each test, which lines of which files the browser ran. `src/cli/affected.ts` keeps that record in `.builtwright/affected/` and picks the tests a change affects for a plain `run`.
 - `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.

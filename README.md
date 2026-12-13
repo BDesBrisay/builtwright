@@ -220,6 +220,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 ## Checks that prove something
 
 - **`npx builtwright prove`** runs the flows you changed against the app from before your change. They should fail there; one that passes doesn't prove the change. `app.command` has to work in a fresh checkout, with your `node_modules` linked in.
+- **Pictures, for what no text shows.** A canvas, a chart or a color has no text to assert, so check it with `expect(locator).toHaveScreenshot()`. Baselines are saved in `flows/__screenshots__/`, one per platform: commit them, so CI compares against them and `prove` can show the old app looks different. Update them with `npx builtwright run <flow> -- --update-snapshots`.
 - **`check`** warns about sibling flows that do the same thing under different names.
 - **`run`** warns about a check that passes without asserting anything.
 
