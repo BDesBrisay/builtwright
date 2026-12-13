@@ -76,6 +76,9 @@ export function createProject(page: Page) {
     git: (...args: string[]) => sh("git", args),
     /** Runs a command in the project's folder. */
     exec: (command: string, ...args: string[]) => sh(command, args),
+    /** Adds a span to the usage log, as if another checkout had recorded it. */
+    addSpan: (span: object) =>
+      writeFileSync(join(home, "metrics/events.jsonl"), `${JSON.stringify(span)}\n`, { flag: "a" }),
     /** The usage spans the CLI recorded for this project. */
     spans: () =>
       readFileSync(join(home, "metrics/events.jsonl"), "utf8")

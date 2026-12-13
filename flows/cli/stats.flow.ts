@@ -41,6 +41,20 @@ export default defineFlow<{ project: Project }>({
       { shot: false },
     );
     await check(
+      "two checkouts with the same name show apart, by their folders",
+      async () => {
+        const run = project.spans().find((span) => span.kind === "command")!;
+        project.addSpan({
+          ...run,
+          attrs: { ...run.attrs, "project.id": "other", "project.root": "/elsewhere/worktrees/todos" },
+        });
+        const { out } = await project.builtwright("stats");
+        expect(out).toMatch(/^\s+todos \(worktrees\/todos\)\s/m);
+        expect(out).toMatch(/^\s+todos \(builtwright-flow-\w+\)\s/m);
+      },
+      { shot: false },
+    );
+    await check(
       "after `stats off` nothing more is recorded",
       async () => {
         await project.builtwright("stats", "off");

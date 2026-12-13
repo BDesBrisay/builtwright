@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renderStats, sinceOf, summarize } from "../cli/stats.js";
+import { projectLabels, renderStats, sinceOf, summarize } from "../cli/stats.js";
 import {
   type Attrs,
   EVENTS_FILE,
@@ -195,6 +195,23 @@ describe("stats", () => {
     expect(s.check).toMatchObject({ runs: 1, failed: 1, hooks: 1, problems: 2 });
     expect(s.errors[0]).toMatchObject({ message: 'run: No flow "x"', kind: "user", count: 1 });
     expect(s.projects.map((p) => p.name).sort()).toEqual(["blog", "shop"]);
+  });
+
+  it("tells apart projects that share a name by their folders", () => {
+    const labels = projectLabels([
+      { id: "a", name: "musish", root: "/u/repos/musish" },
+      { id: "b", name: "musish", root: "/u/repos/studio/worktrees/musish" },
+      { id: "c", name: "atlas", root: "/u/repos/studio/worktrees/project-atlas" },
+      { id: "d", name: "atlas", root: "/u/qwen/run4/candidate" },
+      { id: "e", name: "shop", root: "/u/shop" },
+    ]);
+    expect([...labels.values()]).toEqual([
+      "musish (repos/musish)",
+      "musish (worktrees/musish)",
+      "atlas (project-atlas)",
+      "atlas (candidate)",
+      "shop",
+    ]);
   });
 
   it("filters by project and time", () => {

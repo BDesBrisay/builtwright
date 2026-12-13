@@ -4,9 +4,9 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Trying the work log, quick runs and per-worker servers on BuiltWright itself before any other project gets them. `prove` now works on its own changes too (`prove.build`).
-- Use `builtwright stats` across local projects to find what to improve. First look (2026-12-12): 9 of 14 affected-only runs ran everything, 7 of them because no run had recorded what each test loads yet; `prove` fails 38% of the time and 9 flows passed without their change.
-- Publish 0.3.0 (screenshot baselines with the flows, `prove.build`), then move studio projects with visual checks to `toHaveScreenshot`.
+- Trying the work log, quick runs and per-worker servers on BuiltWright itself. Quick runs flag `cli/handoff`, `cli/stats` and `cli/quick` as over 20s: decide which are really slow.
+- `stats` findings (2026-12-12): of 9 affected-only runs that ran everything, 7 were first runs and the rest were apps serving a built bundle; bundles with source maps are now read (2026-12-13). Next: why 11 flows passed without their change in `prove` (show which changed checks still pass on the old app).
+- Publish 0.3.0 (Bryce), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
 
 ## Next
 

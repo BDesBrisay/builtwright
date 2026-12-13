@@ -169,6 +169,7 @@ _Starts from `cli`._
 
 - each command records its duration, project and result, with a span per test
 - `stats` sums up the commands, runs, tests and errors
+- two checkouts with the same name show apart, by their folders
 - after `stats off` nothing more is recorded
 
 ### `cli/weak-checks`: Find checks that don't prove what they claim
