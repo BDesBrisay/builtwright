@@ -40,6 +40,14 @@ export type BuiltWrightOptions = {
   playwright?: PlaywrightTestConfig;
   /** The project root. Default: the config file's directory. */
   root?: string;
+  /** How `prove` gets the app from before the change ready. */
+  prove?: {
+    /**
+     * Builds what git doesn't keep, in the old checkout before its flows run, e.g.
+     * `npm run build`. Your `node_modules` are linked in already.
+     */
+    build?: string;
+  };
 };
 
 /** What `defineConfig` writes for the CLI, which can't load a TypeScript config itself. */
@@ -51,6 +59,8 @@ export type ResolvedSettings = {
   baseURL: string;
   /** Whether the config starts the app itself (`app.command`, and no external URL). */
   startsApp: boolean;
+  /** What `prove` runs in the old checkout before its flows. */
+  proveBuild?: string;
 };
 
 export const WORK_DIR = ".builtwright";
@@ -180,6 +190,7 @@ export function defineConfig(options: BuiltWrightOptions = {}): PlaywrightTestCo
     },
     baseURL,
     startsApp: !!command,
+    ...(options.prove?.build ? { proveBuild: options.prove.build } : {}),
   };
   writeIfChanged(join(work, SETTINGS_FILE), `${JSON.stringify(settings, null, 2)}\n`);
 

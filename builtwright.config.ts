@@ -8,4 +8,6 @@ export default defineConfig({
   },
   coverage: { include: ["src/**", "templates/**"] },
   playwright: { workers: 3 },
+  // The `cli` flows run the built CLI, which git doesn't keep.
+  prove: { build: "npm run build" },
 });

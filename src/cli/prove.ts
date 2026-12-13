@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
@@ -57,6 +58,15 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
         symlinkSync(modules, join(to, "node_modules"), "junction");
       }
     }
+    if (settings.proveBuild) {
+      console.log(`Building ${changes.base.ref}: ${settings.proveBuild}`);
+      const build = spawnSync(settings.proveBuild, { cwd: oldRoot, shell: true, encoding: "utf8" });
+      if (build.status !== 0) {
+        throw new UserError(
+          `\`${settings.proveBuild}\` failed on ${changes.base.ref}:\n\n${tail(`${build.stdout ?? ""}${build.stderr ?? ""}`)}`,
+        );
+      }
+    }
     console.log(
       `Running ${ids.length} changed flow${ids.length === 1 ? "" : "s"} against ${changes.base.ref}…\n`,
     );
@@ -66,7 +76,11 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
     const report = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as FlowReport) : undefined;
     if (!report?.flows.length) {
       throw new UserError(
-        `Couldn't run the flows against ${changes.base.ref}:\n\n${`${result.stdout}${result.stderr}`.trim().split("\n").slice(-20).join("\n")}`,
+        `Couldn't run the flows against ${changes.base.ref}:\n\n${tail(`${result.stdout}${result.stderr}`)}${
+          settings.proveBuild
+            ? ""
+            : '\n\nIf the app needs building first, set `prove: { build: "npm run build" }` in the config.'
+        }`,
       );
     }
     let unclear = 0;
@@ -89,12 +103,19 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
         console.log(
           `? ${flow.title} ${flow.failedIn ? `failed in \`${flow.failedIn}\`` : "didn't run"}, before its own steps.`,
         );
+        const why = flow.error?.trim().split("\n")[0];
+        if (why) console.log(`    ${why}`);
       }
     }
     usage?.set({ "prove.unclear": unclear });
+    if (unclear && !settings.proveBuild) console.log(`\n${BUILD_HINT}`);
     return unclear ? 1 : 0;
   } finally {
     git(gitRoot, ["worktree", "remove", "--force", old]);
     rmSync(join(old, ".."), { recursive: true, force: true });
   }
 }
+
+const BUILD_HINT =
+  'If the old version needs building before it runs, set `prove: { build: "npm run build" }` in the config.';
+const tail = (text: string) => text.trim().split("\n").slice(-20).join("\n");
