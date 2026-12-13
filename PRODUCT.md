@@ -58,6 +58,8 @@ cli  Use BuiltWright in a project
 ├─ handoff  Hand the project to another agent
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
+├─ prove-build  Prove a change to an app that needs building
+├─ prove-looks  Prove a change to how something looks
 ├─ quick  Run the quick flows
 ├─ stats  See how BuiltWright is doing
 └─ weak-checks  Find checks that don't prove what they claim
@@ -120,6 +122,25 @@ _Starts from `cli`._
 - a flow that checks the change fails without it
 - a flow that only claims to check it is called out
 - the project is left as it was
+
+### `cli/prove-build`: Prove a change to an app that needs building
+
+`prove.build` builds the old version first, so `prove` works where git doesn't keep everything the app runs.
+
+_Starts from `cli`._
+
+- without a build step, `prove` says how to add one
+- with one, the old version is built and the flow fails there
+
+### `cli/prove-looks`: Prove a change to how something looks
+
+Screenshot baselines are kept with the flows, so they're committed and `prove` compares the old app with them.
+
+_Starts from `cli`._
+
+- the baselines are saved next to the flows, where git keeps them
+- a picture of the change doesn't match the old app
+- a picture of something unchanged matches it, so it isn't counted as proof
 
 ### `cli/quick`: Run the quick flows
 
