@@ -207,6 +207,21 @@ describe("detect", () => {
     });
     expect(detect(app({ scripts: { start: "node server.js" } })).include).toEqual(["**"]);
   });
+
+  it("moves the app to another port, unless its script sets the port", () => {
+    const astro = detect(app({ dependencies: { astro: "5" }, scripts: { dev: "astro dev" } }));
+    expect(astro.onPort?.(4322)).toEqual({
+      command: "npm run dev -- --port 4322",
+      url: "http://localhost:4322",
+    });
+    const yarn = detect(app({ devDependencies: { vite: "7" }, scripts: { dev: "vite" } }, ["yarn.lock"]));
+    expect(yarn.onPort?.(5174)?.command).toBe("yarn dev --port 5174");
+    // Plain Node and Create React App read PORT, which the config sets.
+    const node = detect(app({ scripts: { start: "node server.js" } }));
+    expect(node.onPort?.(3001)).toEqual({ command: "npm run start", url: "http://localhost:3001" });
+    const fixed = detect(app({ devDependencies: { vite: "7" }, scripts: { dev: "vite --port 4000" } }));
+    expect(fixed.onPort).toBeUndefined();
+  });
 });
 
 describe("changedChecks", () => {

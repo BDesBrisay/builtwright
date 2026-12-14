@@ -1,8 +1,8 @@
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isUp } from "../app.js";
+import { isUp, nextFreePort, serverAt } from "../app.js";
 import { WORK_DIR } from "../config.js";
 import { toPosix } from "../discover.js";
 import { renderSpec, upsertSpec } from "../spec.js";
@@ -74,6 +74,17 @@ export type InitOptions = {
 
 const isIgnored = (gitRoot: string, path: string) => git(gitRoot, ["check-ignore", "-q", path]) !== undefined;
 
+/** The server at `url` when it was started outside this folder, so it can't be this app. */
+function foreignServer(url: string, root: string) {
+  const server = serverAt(url);
+  if (!server?.cwd) return undefined;
+  const here = realpathSync(root);
+  const inside = (folder: string, parent: string) => folder === parent || folder.startsWith(parent + sep);
+  return inside(server.cwd, here) || inside(here, server.cwd)
+    ? undefined
+    : { pid: server.pid, cwd: server.cwd };
+}
+
 export async function init(root: string, options: InitOptions): Promise<void> {
   if (!existsSync(join(root, "package.json"))) {
     throw new UserError("No package.json here. Run `npx builtwright init` in your web app's folder.");
@@ -92,16 +103,25 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     written.push(toPosix(relative(root, path)) || path);
   };
 
+  const newConfig = !CONFIG_NAMES.some((name) => existsSync(join(root, name)));
+  // Another project's app on the usual port would answer for this one, and its flows would pass.
+  const taken =
+    newConfig && found.onPort && (await isUp(found.url)) ? foreignServer(found.url, root) : undefined;
+  const port = taken ? await nextFreePort(Number(new URL(found.url).port) + 1) : undefined;
+  const app = taken && port && found.onPort ? found.onPort(port) : undefined;
+  const { command, url } = app ?? found;
+
   console.log(
-    `Setting up builtwright for ${found.framework ?? "your app"} (${found.packageManager}, ${found.command} at ${found.url})\n`,
+    `Setting up builtwright for ${found.framework ?? "your app"} (${found.packageManager}, ${command} at ${url})\n`,
   );
 
-  if (!CONFIG_NAMES.some((name) => existsSync(join(root, name)))) {
+  if (newConfig) {
     write(
       join(root, "builtwright.config.ts"),
       template("builtwright.config.ts", {
-        command: found.command,
-        url: found.url,
+        command,
+        url,
+        env: app ? `, env: { PORT: "${port}" }` : "",
         include: JSON.stringify(found.include).replace(/","/g, '", "'),
       }),
     );
@@ -117,8 +137,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     : template("PRODUCT.md", {
         name: found.name,
         flowsDir: FLOWS_DIR,
-        command: found.command,
-        url: found.url,
+        command,
+        url,
       });
   const withSpec = upsertSpec(product, renderSpec([]));
   if (!existsSync(productPath) || !product.includes("builtwright:behavior")) {
@@ -220,7 +240,11 @@ export async function init(root: string, options: InitOptions): Promise<void> {
       `\n! ${file} is gitignored, so it only works on this machine. To share it with your team: git add -f ${file}`,
     );
   }
-  if (fresh && (await isUp(found.url))) {
+  if (app && taken) {
+    console.log(
+      `\n${found.url} is taken by an app started in ${taken.cwd} (pid ${taken.pid}), so this app gets ${url}: the config starts it with PORT=${port}${command === found.command ? "" : " and --port"}. If your app sets its port another way, change it in builtwright.config.ts.`,
+    );
+  } else if (fresh && (await isUp(found.url))) {
     console.log(
       `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in builtwright.config.ts, or the flows will test the wrong app.`,
     );
