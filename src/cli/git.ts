@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { toPosix } from "../discover.js";
 import { UserError } from "./project.js";
@@ -59,13 +59,13 @@ export function changesSince(root: string, explicitBase?: string): Changes | und
   return { gitRoot, ...(base ? { base } : {}), files, messages };
 }
 
-/** A hash of these files' current contents; deleted files count as empty. */
+/** A hash of these files' current contents; deleted files, and folders (or links to them), count as empty. */
 export function fingerprint(root: string, files: readonly string[]): string {
   const hash = createHash("sha1");
   for (const file of [...files].sort()) {
     const path = join(root, file);
     hash.update(`${file}\0`);
-    if (existsSync(path)) hash.update(readFileSync(path));
+    if (statSync(path, { throwIfNoEntry: false })?.isFile()) hash.update(readFileSync(path));
     hash.update("\0");
   }
   return hash.digest("hex");

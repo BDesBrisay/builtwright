@@ -52,6 +52,8 @@ export function createProject(page: Page) {
     writeFileSync(join(dir, file), content);
   };
   return {
+    /** The project's folder. */
+    dir,
     read,
     write,
     edit: (file: string, from: string, to: string) => {
