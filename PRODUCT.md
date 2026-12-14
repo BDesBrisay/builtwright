@@ -57,6 +57,7 @@ cli  Use BuiltWright in a project
 ├─ affected-built  Run only the affected tests of a built app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
+├─ init-port  Set up next to another project's app
 ├─ linked-folder  Work in a checkout with a link to a folder
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
@@ -115,6 +116,15 @@ _Starts from `cli`._
 - a change without a work-log entry fails `check`
 - an entry that still has its TODO fails too, and a filled-in one passes
 - `status` tells the next agent the plan, the latest work and what isn't verified
+
+### `cli/init-port`: Set up next to another project's app
+
+When another project's app already answers on the usual port, `init` gives this app the next free port, so its flows don't pass against the wrong app.
+
+_Starts from `cli`._
+
+- init says the port is taken and gives the app the next free one
+- the starter flow runs against this app, not the other one
 
 ### `cli/linked-folder`: Work in a checkout with a link to a folder
 

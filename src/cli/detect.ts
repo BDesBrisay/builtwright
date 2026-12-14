@@ -3,18 +3,19 @@ import { join } from "node:path";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
 
-const FRAMEWORKS: { dep: string; name: string; port: number }[] = [
-  { dep: "next", name: "Next.js", port: 3000 },
-  { dep: "nuxt", name: "Nuxt", port: 3000 },
-  { dep: "@remix-run/dev", name: "Remix", port: 5173 },
-  { dep: "@react-router/dev", name: "React Router", port: 5173 },
-  { dep: "@sveltejs/kit", name: "SvelteKit", port: 5173 },
-  { dep: "astro", name: "Astro", port: 4321 },
-  { dep: "@angular/core", name: "Angular", port: 4200 },
-  { dep: "react-scripts", name: "Create React App", port: 3000 },
-  { dep: "gatsby", name: "Gatsby", port: 8000 },
-  { dep: "@vue/cli-service", name: "Vue CLI", port: 8080 },
-  { dep: "vite", name: "Vite", port: 5173 },
+/** `portFlag`: its dev server takes `--port`. Every app started by `init`'s config also gets `PORT`. */
+const FRAMEWORKS: { dep: string; name: string; port: number; portFlag: boolean }[] = [
+  { dep: "next", name: "Next.js", port: 3000, portFlag: true },
+  { dep: "nuxt", name: "Nuxt", port: 3000, portFlag: true },
+  { dep: "@remix-run/dev", name: "Remix", port: 5173, portFlag: true },
+  { dep: "@react-router/dev", name: "React Router", port: 5173, portFlag: true },
+  { dep: "@sveltejs/kit", name: "SvelteKit", port: 5173, portFlag: true },
+  { dep: "astro", name: "Astro", port: 4321, portFlag: true },
+  { dep: "@angular/core", name: "Angular", port: 4200, portFlag: true },
+  { dep: "react-scripts", name: "Create React App", port: 3000, portFlag: false },
+  { dep: "gatsby", name: "Gatsby", port: 8000, portFlag: true },
+  { dep: "@vue/cli-service", name: "Vue CLI", port: 8080, portFlag: true },
+  { dep: "vite", name: "Vite", port: 5173, portFlag: true },
 ];
 
 const SOURCE_DIRS = [
@@ -43,6 +44,11 @@ export type Detected = {
   /** The dev command, e.g. `npm run dev`. */
   command: string;
   url: string;
+  /**
+   * The same command and URL on another port, or nothing when the dev script sets its own port.
+   * The app gets `PORT` from the config, and `--port` when its framework takes one.
+   */
+  onPort?: (port: number) => { command: string; url: string };
   include: string[];
   hasPlaywright: boolean;
   hasBuiltWright: boolean;
@@ -67,8 +73,10 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
   const framework = FRAMEWORKS.find((candidate) => deps[candidate.dep]);
   const packageManager = lockfileDirs.map(detectPackageManager).find((pm) => pm !== "npm") ?? "npm";
   const script = ["dev", "start", "serve"].find((name) => scripts[name]);
-  const port = (script && portIn(scripts[script]!)) || framework?.port || 3000;
+  const fixedPort = script ? portIn(scripts[script]!) : undefined;
+  const port = fixedPort || framework?.port || 3000;
   const run = packageManager === "npm" ? "npm run" : packageManager;
+  const command = script ? `${run} ${script}` : `${run} dev`;
   const include = [
     ...SOURCE_DIRS.filter((dir) => existsSync(join(root, dir))).map((dir) => `${dir}/**`),
     ...SOURCE_FILES.filter((file) => existsSync(join(root, file))),
@@ -77,8 +85,18 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
     name: typeof pkg.name === "string" && pkg.name ? pkg.name : "Product",
     packageManager,
     framework: framework?.name,
-    command: script ? `${run} ${script}` : `${run} dev`,
+    command,
     url: `http://localhost:${port}`,
+    ...(fixedPort
+      ? {}
+      : {
+          onPort: (other: number) => ({
+            command: framework?.portFlag
+              ? `${command}${packageManager === "npm" ? " --" : ""} --port ${other}`
+              : command,
+            url: `http://localhost:${other}`,
+          }),
+        }),
     include: include.length ? include : ["**"],
     hasPlaywright: !!deps["@playwright/test"],
     hasBuiltWright: !!deps.builtwright,

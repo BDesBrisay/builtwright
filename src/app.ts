@@ -82,6 +82,22 @@ const freePort = () =>
     });
   });
 
+/** Whether nothing on this machine listens on `port`. */
+const portFree = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const server = createServer();
+    server.once("error", () => resolve(false));
+    server.listen(port, () => server.close(() => resolve(true)));
+  });
+
+/** The first port from `start` up that nothing answers on and nothing listens on. */
+export async function nextFreePort(start: number): Promise<number | undefined> {
+  for (let port = start; port < start + 50 && port < 65_536; port++) {
+    if ((await portFree(port)) && !(await isUp(`http://localhost:${port}`))) return port;
+  }
+  return undefined;
+}
+
 /** Starts a copy of the app for one worker, and waits until it answers. */
 export async function startCopy(
   app: AppCopy,
