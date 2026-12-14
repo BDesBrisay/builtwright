@@ -47,7 +47,9 @@ export default defineFlow<{ project: Project }>({
     await check(
       "a picture of the change doesn't match the old app",
       async () => {
-        expect(out).toContain("✓ todos/red-title [work] fails without this change.");
+        expect(out).toContain(
+          '✓ todos/red-title [work] fails without this change, at "it looks the same as last time".',
+        );
         expect(status).toBe(0);
       },
       { shot: false },
