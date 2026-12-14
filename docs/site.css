@@ -398,7 +398,8 @@ h1 em {
   border-radius: 10px;
   background: #fffefa;
 }
-.start pre {
+.start pre,
+#deployed-check pre {
   margin: 0.5rem 0 0.6rem;
   padding: 0.7rem 0.85rem;
   border-radius: 6px;

@@ -147,6 +147,16 @@ npx builtwright init</code></pre>
             </li>
           </ol>
         </section>
+
+        <section class="block" aria-labelledby="deployed-check-heading" id="deployed-check">
+          <h2 class="section-title" id="deployed-check-heading">Check an already deployed page</h2>
+          <div class="card">
+            <p>Run the same flow against a deployed test URL with <code>--base-url</code>. BuiltWright uses that address without starting the configured local server.</p>
+            <pre><code>npx builtwright run --all --base-url https://staging.example.com --read-only</code></pre>
+            <p><code>--read-only</code> skips flows marked <code>writes: true</code> and their descendants. Review the setup and the flows that will run before using a shared environment.</p>
+            <p>For a public page, a teammate can open the same URL and check the same visible result in an independent, <a href="https://cloudbrowser.tv/virtual-browser">temporary Chrome session</a>.</p>
+          </div>
+        </section>
       </main>
       <footer>
         <a href="https://github.com/BDesBrisay/builtwright/blob/main/LICENSE">MIT License</a>
