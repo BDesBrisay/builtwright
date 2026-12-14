@@ -300,7 +300,10 @@ A refactor or a dependency bump changes no behavior. Add a `No-Flow: <reason>` l
 
 **My app needs a database and seed data.** Point `app.command` at a script that starts everything (`docker compose up -d && npm run seed && npm run dev`), and write it down in `PRODUCT.md` under "Run it locally".
 
-**Can I run it against staging?** `npx builtwright run --base-url https://staging.example.com --read-only`.
+**Can I run it against staging?** `npx builtwright run --all --base-url https://staging.example.com --read-only`.
+`--base-url` uses the deployed application without starting `app.command`. `--read-only` skips flows
+marked `writes: true` and their descendants. Review your setup and unmarked flows before running them
+against shared data.
 
 ## Requirements
 
