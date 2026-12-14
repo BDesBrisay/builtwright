@@ -6,6 +6,9 @@
 - **`prove.build`.** `prove: { build: "npm run build" }` in the config builds the old version before `prove` runs its flows there, for apps that need building. When the old version can't run, `prove` now prints why and suggests it.
 - **Affected-only runs read source maps.** Apps that serve a built bundle (`vite build`, webpack, rolldown) used to run every test on a plain `run`, since no test seemed to load the source files. `run` now maps the code each test ran back to source lines through the bundle's source map (inline, linked, or `<bundle>.map`). Without a map, it says to turn on `build.sourcemap`.
 - `stats` tells apart projects that share a name, such as a checkout and its worktree.
+- **`prove` says which checks don't prove the change.** A flow that passes on the old app now names its new or changed checks that pass there too. A flow whose checks didn't change (only its wording or setup did) and subjects that are expected to fail are no longer counted as passing without the change.
+- **`run` says whose app it's reusing.** When something already answers at a fixed `app.url`, `run` now says if it was started in another folder (with its pid), or started before the app's code last changed, instead of always "Make sure it's this project". It also notices a changed `app.url` on the first run after the config changes.
+- `check` and `run` no longer crash with EISDIR when the checkout has an untracked link to a folder.
 
 ## 0.2.0
 
