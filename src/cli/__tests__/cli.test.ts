@@ -7,7 +7,7 @@ import type { FlowMeta } from "../../meta.js";
 import { copies, runCommandFor, scopeOf } from "../check.js";
 import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
-import { entryFor } from "../handoff.js";
+import { entryFor, splitTitle } from "../handoff.js";
 import { upsertBlock, withHook } from "../init.js";
 import { changedChecks, checksIn } from "../prove.js";
 
@@ -164,6 +164,18 @@ describe("entryFor", () => {
 
   it("leaves a TODO when there's no note", () => {
     expect(entryFor("Add search", { at }).content).toContain("<!-- TODO");
+  });
+});
+
+describe("splitTitle", () => {
+  it("takes the first sentence as the title and the rest as the note", () => {
+    expect(splitTitle("Add search. It finds notes by title! Tags are left.")).toEqual({
+      title: "Add search",
+      note: "It finds notes by title! Tags are left.",
+    });
+    expect(splitTitle("Fix the v1.2 import, e.g. from Notion")).toEqual({
+      title: "Fix the v1.2 import, e.g. from Notion",
+    });
   });
 });
 

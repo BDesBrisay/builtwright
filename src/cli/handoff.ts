@@ -29,6 +29,16 @@ ${note?.trim() || `${TODO_MARK}: What changed and why, what you tried that didn'
   };
 }
 
+/**
+ * With no `--note`, a title of several sentences is a title and its note: the first sentence
+ * heads the entry and the rest says what changed.
+ */
+export function splitTitle(text: string): { title: string; note?: string } {
+  const end = /[.!?]\s+(?=[A-Z`'"])/.exec(text);
+  if (!end) return { title: text };
+  return { title: text.slice(0, end.index).trim(), note: text.slice(end.index + 1).trim() };
+}
+
 /** `builtwright log`: starts a work-log entry and returns its path. */
 export function log(root: string, title: string, note?: string): string {
   if (!title.trim()) {
@@ -37,7 +47,8 @@ export function log(root: string, title: string, note?: string): string {
     );
   }
   const branch = git(root, ["branch", "--show-current"])?.trim();
-  const entry = entryFor(title.trim(), { note, branch });
+  const parts = note === undefined ? splitTitle(title.trim()) : { title: title.trim(), note };
+  const entry = entryFor(parts.title, { note: parts.note, branch });
   const path = join(root, WORKLOG_DIR, entry.file);
   if (existsSync(path)) throw new UserError(`${shown(path)} already exists. Edit it instead.`);
   mkdirSync(join(root, WORKLOG_DIR), { recursive: true });
