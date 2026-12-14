@@ -228,16 +228,16 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 ## Commands
 
-| Command                         |                                                                                                                                                                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                 |
+| Command                         |                                                                                                                                                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                                      |
 | `npx builtwright run [flow...]` | Run flows and their subtrees; with none named, the tests the changes since the last run affect (in CI or with `--base-url`, all). `--all`, `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
-| `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                                                                                               |
-| `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                                                                                                  |
-| `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                                                                                                    |
-| `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in; so do the sentences after the first one in the title                                                                                                                         |
-| `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                                                                                              |
-| `npx builtwright stats`         | Summarize this machine's BuiltWright usage across all projects. `--since 7d`, `--project <name>`, `--json`; `stats off`, `stats on`, `stats path`                                                                                     |
+| `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                                                                                                                    |
+| `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                                                                                                                       |
+| `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                                                                                                                         |
+| `npx builtwright log "<title>"` | Add a work-log entry. `--note "<text>"` fills it in; so do the sentences after the first one in the title                                                                                                                                                  |
+| `npx builtwright report`        | Print the last run's evidence as markdown. `--summary` prints just the verdict and table; `--image-base <url>` prefixes screenshot links                                                                                                                   |
+| `npx builtwright stats`         | Summarize this machine's BuiltWright usage across all projects. `--since 7d`, `--project <name>`, `--json`; `stats off`, `stats on`, `stats path`                                                                                                          |
 
 `flows/cart/checkout.flow.ts` and `cart/checkout` both work as a flow argument. Under the hood it's Playwright: `npx playwright test -c builtwright.config.ts` works too, and so do traces, `--ui` and `show-trace`.
 
@@ -275,11 +275,11 @@ export default defineConfig({
 });
 ```
 
-| Environment            |                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| Environment            |                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `BUILTWRIGHT_BASE_URL` | Test an app that's already deployed (same as `run --base-url`); the app isn't started, and every flow runs |
-| `BUILTWRIGHT_BASE`     | The branch `check` compares with (default: the PR's base, then `origin/HEAD`, `main` or `master`) |
-| `BUILTWRIGHT_NO_FLOW`  | A reason this change needs no flow, e.g. set from a PR label in CI                                |
+| `BUILTWRIGHT_BASE`     | The branch `check` compares with (default: the PR's base, then `origin/HEAD`, `main` or `master`)          |
+| `BUILTWRIGHT_NO_FLOW`  | A reason this change needs no flow, e.g. set from a PR label in CI                                         |
 
 ## When a change needs no flow
 
