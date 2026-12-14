@@ -4,7 +4,7 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Publish 0.3.0 (Bryce), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
+- Publish 0.3.0 (Bryce; it now also has the `init` port fix, `--base-url` running every flow and the `log` split), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
 - After 0.3.0 is in the studio projects: read `stats` again to see how many `prove` passes were real (new `prove.unchanged` and `prove.expect_fail` counts) and how often `run` reuses a stale or foreign app.
 - Measure affected-only runs and checkpoints on Atlas now that its four selection gaps are fixed.
 
