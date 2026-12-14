@@ -4,15 +4,13 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Trying the work log, quick runs and per-worker servers on BuiltWright itself. Quick runs flag `cli/handoff`, `cli/stats` and `cli/quick` as over 20s: decide which are really slow.
-- `stats` findings (2026-12-12): of 9 affected-only runs that ran everything, 7 were first runs and the rest were apps serving a built bundle; bundles with source maps are now read (2026-12-13). Next: why 11 flows passed without their change in `prove` (show which changed checks still pass on the old app).
 - Publish 0.3.0 (Bryce), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
+- After 0.3.0 is in the studio projects: read `stats` again to see how many `prove` passes were real (new `prove.unchanged` and `prove.expect_fail` counts) and how often `run` reuses a stale or foreign app.
+- Measure affected-only runs and checkpoints on Atlas now that its four selection gaps are fixed.
 
 ## Next
 
 - Use them in a real project with slow, stateful flows, and measure the difference.
-
-- Measure affected-only runs and checkpoints on Atlas now that its four selection gaps are fixed.
 - See which server code each test runs (Node's coverage in the app process), so `covers` is only needed where that can't work.
 
 ## Later
