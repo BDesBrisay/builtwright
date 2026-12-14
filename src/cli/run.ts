@@ -148,8 +148,10 @@ export async function run(project: Project, options: RunOptions): Promise<number
   if (reused && before) console.log(reusedApp(before));
   const flows = options.flows.flatMap((arg) => resolveFlow(flowIdOf(arg, project, before), before));
 
-  // Locally, with no flows named, run only what the changes affect. CI runs everything.
-  const affectedOnly = !process.env.CI && !options.all && !flows.length && !options.grep && !options.ui;
+  // Locally, with no flows named, run only what the changes affect. CI runs everything, and so does
+  // a run against a deployed app: local changes don't say what changed there.
+  const affectedOnly =
+    !process.env.CI && !external && !options.all && !flows.length && !options.grep && !options.ui;
   let grep = options.grep ?? flowGrep({ flows, subject: options.subject });
   usage?.set({
     "run.mode": options.ui
