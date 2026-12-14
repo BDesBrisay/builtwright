@@ -55,6 +55,7 @@ _Generated from the flows by `builtwright check`. Edit the flows, not this secti
 cli  Use BuiltWright in a project
 ├─ affected  Run only the affected tests
 ├─ affected-built  Run only the affected tests of a built app
+├─ base-url  Check a deployed copy of the app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
 ├─ init-port  Set up next to another project's app
@@ -98,6 +99,15 @@ _Starts from `cli`. Slow._
 
 - a change to the Clear completed handler runs only the clear flow and its parent
 - without a source map, a change runs every test and says to turn source maps on
+
+### `cli/base-url`: Check a deployed copy of the app
+
+`run --base-url` tests an app that's already deployed, such as staging. The local changes don't say what changed there, so it runs every flow.
+
+_Starts from `cli`._
+
+- a local run records what each test runs
+- with nothing changed locally, it still runs every flow against the deployed URL, minus those that write
 
 ### `cli/checkpoint`: Start children from a checkpoint
 

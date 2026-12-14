@@ -231,7 +231,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 | Command                         |                                                                                                                                                                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                 |
-| `npx builtwright run [flow...]` | Run flows and their subtrees; with none named, the tests the changes since the last run affect (in CI, all). `--all`, `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
+| `npx builtwright run [flow...]` | Run flows and their subtrees; with none named, the tests the changes since the last run affect (in CI or with `--base-url`, all). `--all`, `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
 | `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                                                                                               |
 | `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                                                                                                  |
 | `npx builtwright status`        | Print where the project stands, for the next agent                                                                                                                                                                                    |
@@ -277,7 +277,7 @@ export default defineConfig({
 
 | Environment            |                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `BUILTWRIGHT_BASE_URL` | Test an app that's already deployed (same as `run --base-url`); the app isn't started             |
+| `BUILTWRIGHT_BASE_URL` | Test an app that's already deployed (same as `run --base-url`); the app isn't started, and every flow runs |
 | `BUILTWRIGHT_BASE`     | The branch `check` compares with (default: the PR's base, then `origin/HEAD`, `main` or `master`) |
 | `BUILTWRIGHT_NO_FLOW`  | A reason this change needs no flow, e.g. set from a PR label in CI                                |
 
@@ -300,7 +300,7 @@ A refactor or a dependency bump changes no behavior. Add a `No-Flow: <reason>` l
 
 **My app needs a database and seed data.** Point `app.command` at a script that starts everything (`docker compose up -d && npm run seed && npm run dev`), and write it down in `PRODUCT.md` under "Run it locally".
 
-**Can I run it against staging?** `npx builtwright run --base-url https://staging.example.com --read-only`.
+**Can I run it against staging?** `npx builtwright run --base-url https://staging.example.com --read-only`. `--base-url` uses the deployed app instead of starting `app.command`, and runs every flow, since local changes don't say what changed there. `--read-only` skips flows marked `writes: true` and the flows under them; check that the rest are safe to run against shared data.
 
 ## Requirements
 
