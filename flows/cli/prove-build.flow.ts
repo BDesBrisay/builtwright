@@ -54,7 +54,7 @@ export default defineFlow<{ project: Project }>({
       "with one, the old version is built and the flow fails there",
       async () => {
         expect(out).toContain("Building HEAD: node build.mjs");
-        expect(out).toContain("✓ todos/tagline [work] fails without this change.");
+        expect(out).toContain('✓ todos/tagline [work] fails without this change, at "the tagline shows".');
         expect(status).toBe(0);
       },
       { shot: false },
