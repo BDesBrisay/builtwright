@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join, relative } from "node:path";
-import { isUp } from "../app.js";
+import { existsSync, readFileSync, realpathSync, rmSync, statSync, utimesSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { ago, isUp, serverAt } from "../app.js";
 import { CHECKPOINTS_ENV, CODE_ENV } from "../checkpoint.js";
-import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings } from "../config.js";
+import { BASE_URL_ENV, REPORT_DIR, type ResolvedSettings, SETTINGS_FILE } from "../config.js";
 import { RECORD_ENV } from "../coverage.js";
 import { discoverFlows, FLOW_FILE_RE, toPosix, writeIfChanged } from "../discover.js";
 import { flowGrep, TAG } from "../flow.js";
@@ -20,7 +20,8 @@ import {
   titlesOf,
 } from "./affected.js";
 import { LAST_RUN_FILE, type LastRun, scopeOf } from "./check.js";
-import { changesSince } from "./git.js";
+import { changesSince, git } from "./git.js";
+import { matchesAny } from "./glob.js";
 import { loadFlows, type Project, readSettings, shown, UserError } from "./project.js";
 
 export type RunOptions = {
@@ -71,6 +72,56 @@ function resolveFlow(id: string, settings: ResolvedSettings | undefined): string
   );
 }
 
+/** Whether the config changed after the last run wrote down its settings. */
+function configChanged(project: Project): boolean {
+  const written = statSync(join(project.work, SETTINGS_FILE), { throwIfNoEntry: false });
+  const config = statSync(project.configFile, { throwIfNoEntry: false });
+  return !!written && !!config && config.mtimeMs > written.mtimeMs;
+}
+
+/**
+ * What to say about reusing an app that's already running: whose it is, and whether it started
+ * before the code it runs last changed, so a stale or foreign server doesn't pass for this one.
+ */
+function reusedApp(settings: ResolvedSettings): string {
+  const plain = `Using the app already running at ${settings.baseURL}.`;
+  const server = serverAt(settings.baseURL);
+  if (!server) return `${plain} Make sure it's this project.`;
+  const inside = (folder: string, parent: string) => folder === parent || folder.startsWith(parent + sep);
+  const root = realpathSync(settings.root);
+  if (server.cwd && !inside(server.cwd, root) && !inside(root, server.cwd)) {
+    return `! The app at ${settings.baseURL} was started in ${server.cwd}, not this checkout, so the flows test that copy. Stop it (pid ${server.pid}) or give this checkout its own port, like \`url: "http://localhost:{port}"\`.`;
+  }
+  const where = `${plain} It started ${server.ageMs === undefined ? "earlier" : `${ago(server.ageMs)} ago`}${
+    server.cwd ? " in this folder" : ""
+  } (pid ${server.pid}).`;
+  if (server.ageMs === undefined) return where;
+  const started = Date.now() - server.ageMs;
+  const newer = appFilesChangedSince(settings, started);
+  if (!newer.length) return where;
+  return `${where}\n! ${newer.slice(0, 3).join(", ")}${newer.length > 3 ? ` and ${newer.length - 3} more` : ""} changed after it started. Restart it, unless it reloads on its own, so the flows test the new code.`;
+}
+
+/** The app's files, as the config's coverage sees them, changed after `since` (ms), newest first. */
+function appFilesChangedSince(settings: ResolvedSettings, since: number): string[] {
+  const files = (git(settings.root, ["ls-files", "--cached", "--others", "--exclude-standard"]) ?? "")
+    .split("\n")
+    .filter(Boolean);
+  const flowsDir = toPosix(relative(settings.root, settings.flowsDir));
+  const { include, exclude } = settings.coverage;
+  const changed: [string, number][] = [];
+  for (const file of files) {
+    if (file.startsWith(`${flowsDir}/`) || !matchesAny(file, include) || matchesAny(file, exclude)) continue;
+    try {
+      const modified = statSync(join(settings.root, file)).mtimeMs;
+      if (modified > since) changed.push([file, modified]);
+    } catch {
+      // Deleted since git last looked.
+    }
+  }
+  return changed.sort((a, b) => b[1] - a[1]).map(([file]) => file);
+}
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A `--grep` for exactly these test titles. */
@@ -78,8 +129,15 @@ export const titlesGrep = (titles: readonly string[]) =>
   `(?:^|\\s)(?:${titles.map(escapeRegExp).join("|")})(?:\\s|$)`;
 
 export async function run(project: Project, options: RunOptions): Promise<number> {
-  // The first run in a project loads the config first, so it can record what each test runs.
-  const before = readSettings(project) ?? (process.env.CI ? undefined : loadFlows(project).settings);
+  // The first run in a project, or the first since the config changed, loads the config first.
+  const stale = configChanged(project);
+  const last = stale ? undefined : readSettings(project);
+  const before = last ?? (process.env.CI ? undefined : loadFlows(project).settings);
+  // The settings may read the same as before; mark them as read since the config changed.
+  if (stale && before) {
+    const now = new Date();
+    utimesSync(join(project.work, SETTINGS_FILE), now, now);
+  }
   const external = options.baseUrl || process.env[BASE_URL_ENV];
   if (before && !before.startsApp && !external && !(await isUp(before.baseURL))) {
     throw new UserError(
@@ -87,8 +145,7 @@ export async function run(project: Project, options: RunOptions): Promise<number
     );
   }
   const reused = !!before?.startsApp && !options.baseUrl && !process.env.CI && (await isUp(before.baseURL));
-  if (reused)
-    console.log(`Using the app already running at ${before?.baseURL}. Make sure it's this project.`);
+  if (reused && before) console.log(reusedApp(before));
   const flows = options.flows.flatMap((arg) => resolveFlow(flowIdOf(arg, project, before), before));
 
   // Locally, with no flows named, run only what the changes affect. CI runs everything.

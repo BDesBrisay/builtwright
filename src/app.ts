@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -27,6 +27,49 @@ export async function isUp(url: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The process listening at `url`'s port on this machine: its id, folder and how long it has run. */
+export function serverAt(url: string): { pid: number; cwd?: string; ageMs?: number } | undefined {
+  if (process.platform === "win32") return undefined;
+  let port: string;
+  try {
+    const parsed = new URL(url);
+    port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+  } catch {
+    return undefined;
+  }
+  const out = (command: string, args: string[]) =>
+    spawnSync(command, args, { encoding: "utf8", timeout: 3000 }).stdout ?? "";
+  const pid = Number(
+    out("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"])
+      .trim()
+      .split("\n")[0],
+  );
+  if (!pid) return undefined;
+  const cwd = out("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"])
+    .split("\n")
+    .find((line) => line.startsWith("n"))
+    ?.slice(1);
+  const ageMs = elapsedMs(out("ps", ["-o", "etime=", "-p", String(pid)]).trim());
+  return { pid, ...(cwd ? { cwd } : {}), ...(ageMs === undefined ? {} : { ageMs }) };
+}
+
+/** `ps`'s elapsed time, `[[dd-]hh:]mm:ss`, in milliseconds. */
+export function elapsedMs(etime: string): number | undefined {
+  const match = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(etime);
+  if (!match) return undefined;
+  const [days, hours, minutes, secs] = match.slice(1).map((part) => Number(part ?? 0));
+  return ((((days ?? 0) * 24 + (hours ?? 0)) * 60 + (minutes ?? 0)) * 60 + (secs ?? 0)) * 1000;
+}
+
+/** A duration the way a person says it: "40s", "12 min", "3h", "2 days". */
+export function ago(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  if (s < 2 * 86400) return `${Math.round(s / 3600)}h`;
+  return `${Math.round(s / 86400)} days`;
 }
 
 const freePort = () =>
