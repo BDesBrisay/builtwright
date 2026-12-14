@@ -57,11 +57,13 @@ cli  Use BuiltWright in a project
 ├─ affected-built  Run only the affected tests of a built app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
+├─ linked-folder  Work in a checkout with a link to a folder
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
 ├─ prove-build  Prove a change to an app that needs building
 ├─ prove-looks  Prove a change to how something looks
 ├─ quick  Run the quick flows
+├─ reused-app  Reuse an app that's already running
 ├─ stats  See how BuiltWright is doing
 └─ weak-checks  Find checks that don't prove what they claim
 site  Open the website
@@ -114,6 +116,14 @@ _Starts from `cli`._
 - an entry that still has its TODO fails too, and a filled-in one passes
 - `status` tells the next agent the plan, the latest work and what isn't verified
 
+### `cli/linked-folder`: Work in a checkout with a link to a folder
+
+An untracked link to a folder, like a shared data or cache folder, doesn't break `check` or `run`.
+
+_Starts from `cli`._
+
+- `check` reads past the link
+
 ### `cli/own-servers`: Run flows in parallel, each against its own server
 
 With `{port}` in `app.url`, each worker starts its own copy of the app and signs in to it.
@@ -131,6 +141,7 @@ _Starts from `cli`._
 
 - a flow that checks the change fails without it
 - a flow that only claims to check it is called out
+- a flow whose checks didn't change isn't counted against it
 - the project is left as it was
 
 ### `cli/prove-build`: Prove a change to an app that needs building
@@ -160,6 +171,15 @@ _Starts from `cli`._
 
 - a quick run skips the slow flow and says so
 - a full run includes it
+
+### `cli/reused-app`: Reuse an app that's already running
+
+With a fixed port and the app already up, `run` says whose app it is and whether it started before the code changed.
+
+_Starts from `cli`._
+
+- an app started in another folder is named, with how to stop it
+- its own app that's older than the code is called stale
 
 ### `cli/stats`: See how BuiltWright is doing
 
