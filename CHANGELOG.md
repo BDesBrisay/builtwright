@@ -9,6 +9,9 @@
 - **`prove` says which checks don't prove the change.** A flow that passes on the old app now names its new or changed checks that pass there too. A flow whose checks didn't change (only its wording or setup did) and subjects that are expected to fail are no longer counted as passing without the change.
 - **`run` says whose app it's reusing.** When something already answers at a fixed `app.url`, `run` now says if it was started in another folder (with its pid), or started before the app's code last changed, instead of always "Make sure it's this project". It also notices a changed `app.url` on the first run after the config changes.
 - `check` and `run` no longer crash with EISDIR when the checkout has an untracked link to a folder.
+- **`init` gives the app its own port when another project's app holds the usual one.** Before, it only warned and wrote the taken port, so the starter flow passed against the other app. Now the config gets the next free port (`PORT` in `app.env`, plus `--port` for frameworks that take one).
+- **`run --base-url` runs every flow.** Local changes don't say what changed on a deployed app, so a staging run no longer stops at "Nothing to run" or picks only locally affected tests.
+- `log "<title>"` with several sentences takes the first as the title and the rest as the entry's note.
 
 ## 0.2.0
 
