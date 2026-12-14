@@ -9,6 +9,7 @@ import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { entryFor } from "../handoff.js";
 import { upsertBlock, withHook } from "../init.js";
+import { changedChecks, checksIn } from "../prove.js";
 
 describe("scopeOf", () => {
   const settings = {
@@ -205,5 +206,25 @@ describe("detect", () => {
       include: ["src/**", "index.html"],
     });
     expect(detect(app({ scripts: { start: "node server.js" } })).include).toEqual(["**"]);
+  });
+});
+
+describe("changedChecks", () => {
+  const flow = (...checks: string[]) =>
+    `export default defineFlow({\n  run: async ({ page, check }) => {\n${checks.join("\n")}\n  },\n});\n`;
+  const a = `    await check("the list shows", async () => {\n      await expect(list).toHaveText("a (b)");\n    });`;
+  const b = `    await check('the counter "counts"', async () => expect(count).toHaveText("1"), { shot: false });`;
+
+  it("finds checks that are new or read differently, ignoring layout", () => {
+    expect(changedChecks(undefined, flow(a, b))).toEqual(["the list shows", 'the counter "counts"']);
+    expect(changedChecks(flow(a, b), flow(a.replace(/\n\s*/g, " "), b))).toEqual([]);
+    expect(changedChecks(flow(a, b), flow(a, b.replace('"1"', '"2"')))).toEqual(['the counter "counts"']);
+    expect(changedChecks(flow(a), `// About it\n${flow(a)}`)).toEqual([]);
+  });
+
+  it("reads each check up to its own closing bracket", () => {
+    const checks = checksIn(flow(a, b, "    return { done: true };"));
+    expect([...checks.keys()]).toEqual(["the list shows", 'the counter "counts"']);
+    expect(checks.get('the counter "counts"')).toMatch(/\{ shot: false \}\)$/);
   });
 });

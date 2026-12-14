@@ -260,6 +260,8 @@ export function summarize(all: readonly Span[], options: { since?: number; proje
       runs: proves.length,
       proved: sumOf(proves, "prove.proved"),
       passesWithoutChange: sumOf(proves, "prove.passes_without_change"),
+      unchanged: sumOf(proves, "prove.unchanged"),
+      expectFail: sumOf(proves, "prove.expect_fail"),
       unclear: sumOf(proves, "prove.unclear"),
     },
     projects: [...projects.values()]
@@ -425,7 +427,9 @@ export function renderStats(s: Summary, where: string): string {
   }
   if (s.prove.runs) {
     out.push(
-      `Prove: ${s.prove.runs} runs. ${s.prove.proved} flows proved their change, ${s.prove.passesWithoutChange} passed without it, ${s.prove.unclear} unclear`,
+      `Prove: ${s.prove.runs} runs. ${s.prove.proved} flows proved their change, ${s.prove.passesWithoutChange} passed without it${
+        s.prove.unchanged ? ` (and ${s.prove.unchanged} more whose checks hadn't changed)` : ""
+      }${s.prove.expectFail ? `, ${s.prove.expectFail} expected to fail` : ""}, ${s.prove.unclear} unclear`,
     );
   }
 
