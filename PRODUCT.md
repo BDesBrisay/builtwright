@@ -125,6 +125,7 @@ _Starts from `cli`._
 
 - a change without a work-log entry fails `check`
 - an entry that still has its TODO fails too, and a filled-in one passes
+- a `log` of several sentences is a title and its note
 - `status` tells the next agent the plan, the latest work and what isn't verified
 
 ### `cli/init-port`: Set up next to another project's app

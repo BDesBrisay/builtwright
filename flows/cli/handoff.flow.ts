@@ -39,6 +39,23 @@ export default defineFlow<{ project: Project }>({
       { shot: false },
     );
     await check(
+      "a `log` of several sentences is a title and its note",
+      async () => {
+        await project.git("clean", "-fdq", "worklog");
+        const { out } = await project.builtwright(
+          "log",
+          "Rename the clear button. Shorter. The tooltip is left.",
+        );
+        const file = /worklog\/\S+-rename-the-clear-button\.md/.exec(out)?.[0];
+        expect(file).toBeTruthy();
+        expect(project.read(file!)).toMatch(
+          /^# Rename the clear button\n[\s\S]*\nShorter\. The tooltip is left\.\n$/,
+        );
+        expect((await project.builtwright("check")).out).toContain("builtwright check passed");
+      },
+      { shot: false },
+    );
+    await check(
       "`status` tells the next agent the plan, the latest work and what isn't verified",
       async () => {
         const { out } = await project.builtwright("status");
