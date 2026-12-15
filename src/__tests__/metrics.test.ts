@@ -6,6 +6,7 @@ import { projectLabels, renderStats, sinceOf, summarize } from "../cli/stats.js"
 import {
   type Attrs,
   EVENTS_FILE,
+  errorSummary,
   HOME_ENV,
   metricsDir,
   metricsState,
@@ -230,5 +231,25 @@ describe("stats", () => {
     expect(text).toContain("home/cart [user]");
     expect(text).toContain('run: No flow "x"');
     expect(renderStats(summarize([]), "here")).toBe("No usage recorded yet in here.\n");
+  });
+});
+
+describe("errorSummary", () => {
+  it("keeps a one-line message as it is", () => {
+    expect(errorSummary('No flow "x" in flows/.\nDid you mean "y"?')).toBe('No flow "x" in flows/.');
+  });
+  it("adds the reason when the first line only leads into it", () => {
+    const message = [
+      "Couldn't run the flows against origin/main:",
+      "",
+      "  Running 2 tests using 1 worker",
+      "  Error: Timed out waiting 120000ms from config.webServer.",
+    ].join("\n");
+    expect(errorSummary(message)).toBe(
+      "Couldn't run the flows against origin/main: Error: Timed out waiting 120000ms from config.webServer.",
+    );
+    expect(errorSummary("Couldn't load the flows:\n\nflows/a.flow.ts: Unexpected token")).toBe(
+      "Couldn't load the flows: flows/a.flow.ts: Unexpected token",
+    );
   });
 });
