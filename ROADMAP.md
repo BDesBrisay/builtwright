@@ -11,7 +11,7 @@ Where the project is going, and where it is right now. Keep it short and current
 ## Next
 
 - Use them in a real project with slow, stateful flows, and measure the difference.
-- See which server code each test runs (Node's coverage in the app process), so `covers` is only needed where that can't work.
+- Try server coverage on real framework servers (Express with tsx, Next, Remix, SvelteKit): read TypeScript through source maps instead of counting the whole file, and measure what the hook costs in startup and request time.
 
 ## Later
 

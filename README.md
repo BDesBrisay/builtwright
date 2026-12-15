@@ -190,7 +190,11 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
   - tests that failed, were skipped by `--quick`, or haven't run yet,
   - and each picked test's parent, so the step it starts from is checked too.
 
-  It prints how many it picked and why, and `Nothing to run` when no test runs the changed code. When it can't tell, it runs everything and says why: the config or `package.json` changed, or an app file no test loads in the browser changed, such as server code. List those files in the `covers` of the flows that exercise them, and the next change to them runs just those flows and what's under them:
+  It prints how many it picked and why, and `Nothing to run` when no test runs the changed code.
+
+  Server code counts too when each worker starts its own copy of the app (`{port}` in `app.url`) and the server runs in Node. `run` turns on Node's coverage in the copy's processes, so each test records the server lines its own requests ran; what ran while the app started, or while `setup` signed in, counts for every test. TypeScript or other code Node doesn't run as it's written on disk counts as the whole file.
+
+  When it can't tell, it runs everything and says why: the config or `package.json` changed, or an app file no test ran changed, such as server code of a shared app or one not in Node. List those files in the `covers` of the flows that exercise them, and the next change to them runs just those flows and what's under them:
 
   ```ts
   export default defineFlow({ title: "Check out", covers: ["server/orders/**"], run: async () => {} });

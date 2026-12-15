@@ -1,0 +1,5 @@
+# run sees which server lines each test runs
+
+_2026-12-15 03:50 UTC on `studio`_
+
+With each worker on its own copy of the app ({port} in app.url), run now loads a small hook into the copy's Node processes through NODE_OPTIONS=--import. It keeps V8's precise coverage on and answers on a unix socket with what ran since the last ask, so each test records the server lines its own requests ran, and what ran while the copy started or signed in counts for every test. A server-only change now runs just the tests that ran the changed lines instead of every test; tried on a sample notes app, where changing the POST handler ran 1 of 2 tests. Files Node doesn't run as written on disk (TypeScript through a loader, anything whose length differs) count as the whole file. A shared app (fixed url) can't tell tests apart, so it still needs covers, and run's message now says {port} would let it tell. A copy that exits on start with the hook (a Node too old for --import in NODE_OPTIONS) is started again without it. Not yet tried on a real framework server (Next, Remix, Express with tsx). Checks changed in cli/affected; the new one failed before this change (prove --base HEAD).

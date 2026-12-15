@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, BrowserContext, BrowserType, Page, Response } from "@playwright/test";
+import { type ServerScript, sameSource } from "./app.js";
 
 /**
  * What each test runs, recorded while `builtwright run` runs it, so the next run can pick only
@@ -15,6 +16,12 @@ import type { Browser, BrowserContext, BrowserType, Page, Response } from "@play
 /** Set by `builtwright run`: the app files to watch for, as a JSON file. Without it, nothing is recorded. */
 export const RECORD_ENV = "BUILTWRIGHT_RECORD";
 export const PARTS_DIR = "parts";
+
+/**
+ * The worker's own copy of the app, when it records its server code: what starting it ran, and
+ * how to take what ran since the last take. Set by the `app` fixture.
+ */
+export const server: { startup: ServerScript[]; take?: () => Promise<ServerScript[]> } = { startup: [] };
 
 export type FilesList = { root: string; files: string[]; parts: string };
 /** Inclusive, 1-based line ranges. */
@@ -450,9 +457,12 @@ export async function startRecording(
   recorder.context(page.context());
   await recorder.page(page);
   recorder.launchers(launchers);
+  // Whatever ran between tests isn't this test's.
+  await server.take?.();
 
   return async (title) => {
     await recorder.stop();
+    const serverScripts = server.take ? [...server.startup, ...(await server.take())] : [];
     const files: Record<string, FileUse> = {};
     const disk = new Map<string, Buffer | undefined>();
     const read = (file: string) => {
@@ -493,6 +503,18 @@ export async function startRecording(
         ran(file, []);
       }
       if (!direct.length && isOwn(script.url, recorder.origins)) built.add(script.url);
+    }
+    // Server code, from the app's Node processes: lines where the file on disk is what Node ran.
+    const realRoot = serverScripts.length ? realpathSync(list.root) : list.root;
+    for (const script of serverScripts) {
+      const file = relative(realRoot, fileURLToPath(script.url)).split(sep).join("/");
+      if (!list.files.includes(file) || !read(file)) continue;
+      const source = read(file)!.toString("utf8");
+      if (sameSource(script, source)) ran(file, executedLines(source, script.functions));
+      else {
+        whole.add(file);
+        ran(file, []);
+      }
     }
     for (const url of recorder.loaded) {
       for (const file of filesFor(url, list.root, list.files)) {

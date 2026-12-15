@@ -50,6 +50,7 @@ type Settings = {
   flowsDir: string;
   product: string;
   coverage: { include: string[]; exclude: string[] };
+  baseURL?: string;
 };
 
 const lines = (text: string | undefined) => (text ?? "").split("\n").filter(Boolean);
@@ -251,7 +252,7 @@ export function selectAffected(
         all: true,
         reason: bundle
           ? `${file} changed, and no test loads it in the browser. The page runs built scripts with no source map (${bundle.replace(/^https?:\/\/[^/]+/, "")}), so the run can't see which source they came from. If ${file} is part of them, turn source maps on in the build (Vite: \`build: { sourcemap: true }\`, or "hidden"); if not, add it to the \`covers\` of the flows that exercise it`
-          : `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those`,
+          : `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those${settings.baseURL?.includes("{port}") ? "" : ". A Node server can tell instead: put {port} in app.url, so each worker starts its own copy and runs see which of its lines each test runs"}`,
       };
     }
     subtree(

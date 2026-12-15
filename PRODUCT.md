@@ -21,7 +21,7 @@ Developers who build web apps with coding agents, and the agents themselves. The
 
 - `src/config.ts` turns `builtwright.config.ts` into a Playwright config (screenshot baselines go in `flows/__screenshots__/`), and writes the one test file Playwright runs (`.builtwright/flows.spec.ts`, from `src/discover.ts`).
 - `src/register.ts` makes one test per flow and subject from the tree in `src/flow.ts`. Each test replays its ancestors first, or starts from the deepest ancestor with a usable checkpoint (`src/checkpoint.ts`).
-- `src/coverage.ts` records, in each test, which lines of which files the browser ran. `src/cli/affected.ts` keeps that record in `.builtwright/affected/` and picks the tests a change affects for a plain `run`.
+- `src/coverage.ts` records, in each test, which lines of which files the browser ran, and the server lines a worker's own Node copy of the app ran (`src/server-hook.ts`, loaded into it through `NODE_OPTIONS`). `src/cli/affected.ts` keeps that record in `.builtwright/affected/` and picks the tests a change affects for a plain `run`.
 - `src/app.ts` and `src/fixtures.ts` start a copy of the app for each worker when `app.url` has `{port}` in it.
 - `src/report/` is the Playwright reporter: the terminal output, `report.md`, screenshots and the timings that order the next run.
 - `src/spec.ts` and `src/meta.ts` generate and compare the Behavior section.
@@ -81,7 +81,7 @@ A todo app with a few flows, each worker running its own copy of it.
 
 ### `cli/affected`: Run only the affected tests
 
-With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change no test loads runs everything.
+With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change runs the tests whose requests ran the changed lines.
 
 _Starts from `cli`. Slow._
 
@@ -90,7 +90,8 @@ _Starts from `cli`. Slow._
 - a change running a named flow leaves out still runs on the next plain run
 - lines that ran before a reload count: changing the checkbox handler runs the complete flow
 - adding a function nothing calls runs no test
-- a change to server code no test loads runs every test
+- a change to server code runs the tests whose requests ran it
+- a change to server code no test ran runs no test
 
 ### `cli/affected-built`: Run only the affected tests of a built app
 
