@@ -4,14 +4,13 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Publish 0.3.0 (Bryce; it now also has the `init` port fix, `--base-url` running every flow, the `log` split, server coverage for per-worker Node apps and the `init` fixes for flat apps), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
-- After 0.3.0 is in the studio projects: read `stats` again to see how many `prove` passes were real (new `prove.unchanged` and `prove.expect_fail` counts) and how often `run` reuses a stale or foreign app.
-- Measure affected-only runs and checkpoints on Atlas now that its four selection gaps are fixed.
+- Publish 0.3.0 (Bryce; it now also has the `init` port fix, `--base-url` running every flow, the `log` split, server coverage for per-worker Node apps, the `init` fixes for flat apps, `prove` naming the app in its way and `stats` keeping error reasons), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
+- After 0.3.0 is in the studio projects: read `stats` again to see how many `prove` passes were real (new `prove.unchanged` and `prove.expect_fail` counts), how often `run` reuses a stale or foreign app, and why makehouse's `prove` keeps failing (errors now keep their reason).
+- Try server coverage on real framework servers (Express with tsx, Next, Remix, SvelteKit): read TypeScript through source maps instead of counting the whole file, and measure what the hook costs in startup and request time. (On Atlas, plain JS, the hook cost nothing measurable and a server-line change ran 2 of 74 tests.)
 
 ## Next
 
-- Use them in a real project with slow, stateful flows, and measure the difference.
-- Try server coverage on real framework servers (Express with tsx, Next, Remix, SvelteKit): read TypeScript through source maps instead of counting the whole file, and measure what the hook costs in startup and request time.
+- Try checkpoints in a project whose slow flows sit under a slow parent, and measure the difference (Atlas's don't: its slow flows' parent takes under a second).
 
 ## Later
 
