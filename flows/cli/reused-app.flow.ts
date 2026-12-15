@@ -22,7 +22,7 @@ async function startApp(dir: string, port: number, page: { once(event: "close", 
 export default defineFlow<{ project: Project }>({
   title: "Reuse an app that's already running",
   description:
-    "With a fixed port and the app already up, `run` says whose app it is and whether it started before the code changed.",
+    "With a fixed port and the app already up, `run` says whose app it is and whether it started before the code changed, and `prove` says how to start the old version beside it.",
   run: async ({ page, check, parent: { project } }) => {
     const port = 21_000 + (process.pid % 9_000);
     project.edit("builtwright.config.ts", "http://localhost:{port}", `http://localhost:${port}`);
@@ -53,6 +53,26 @@ export default defineFlow<{ project: Project }>({
         const { out } = await project.builtwright("run", "todos", "--subject", "work");
         expect(out).toMatch(/Using the app already running at .*It started \d+s ago in this folder/);
         expect(out).toContain("! todos.js changed after it started. Restart it");
+      },
+      { shot: false },
+    );
+
+    await check(
+      "prove names the app in its way and how to start the old version beside it",
+      async () => {
+        project.edit(
+          "flows/todos/add/complete.flow.ts",
+          'title: "Complete a todo",',
+          'title: "Complete a todo",\n  description: "Ticking it.",',
+        );
+        const { status, out } = await project.builtwright("prove");
+        expect(status).toBe(1);
+        expect(out).toMatch(
+          new RegExp(
+            `Something is running at http://localhost:${port} \\(pid \\d+, started in .+\\), so \`prove\` can't start`,
+          ),
+        );
+        expect(out).toContain('give each run its own port with `url: "http://localhost:{port}"`');
       },
       { shot: false },
     );

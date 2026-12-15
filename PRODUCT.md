@@ -208,12 +208,13 @@ _Starts from `cli`._
 
 ### `cli/reused-app`: Reuse an app that's already running
 
-With a fixed port and the app already up, `run` says whose app it is and whether it started before the code changed.
+With a fixed port and the app already up, `run` says whose app it is and whether it started before the code changed, and `prove` says how to start the old version beside it.
 
 _Starts from `cli`._
 
 - an app started in another folder is named, with how to stop it
 - its own app that's older than the code is called stale
+- prove names the app in its way and how to start the old version beside it
 
 ### `cli/stats`: See how BuiltWright is doing
 
