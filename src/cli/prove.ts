@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
-import { isUp, PORT_MARK } from "../app.js";
+import { isUp, PORT_MARK, serverAt } from "../app.js";
 import { REPORT_DIR } from "../config.js";
 import { exactGrep } from "../flow.js";
 import { usage } from "../metrics.js";
@@ -33,8 +33,10 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
     return 0;
   }
   if (!settings.baseURL.includes(PORT_MARK) && (await isUp(settings.baseURL))) {
+    const server = serverAt(settings.baseURL);
+    const whose = server ? ` (pid ${server.pid}${server.cwd ? `, started in ${server.cwd}` : ""})` : "";
     throw new UserError(
-      `Something is running at ${settings.baseURL}. Stop it, so \`prove\` can start the old version there.`,
+      `Something is running at ${settings.baseURL}${whose}, so \`prove\` can't start the old version there. Stop it, or give each run its own port with \`url: "${portUrl(settings.baseURL)}"\` in the config, and \`prove\` starts the old version beside it.`,
     );
   }
 
@@ -193,4 +195,14 @@ function closingParen(source: string, open: number): number {
     }
   }
   return source.length - 1;
+}
+
+/** `url` with its port swapped for `{port}`, the way the config asks for a free one per run. */
+export function portUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.hostname}:${PORT_MARK}${parsed.pathname === "/" ? "" : parsed.pathname}`;
+  } catch {
+    return `http://localhost:${PORT_MARK}`;
+  }
 }
