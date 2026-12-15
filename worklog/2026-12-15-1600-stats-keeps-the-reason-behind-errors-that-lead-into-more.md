@@ -1,6 +1,6 @@
 # stats keeps the reason behind errors that lead into more
 
-_2026-12-15 16:05 UTC on `studio`_
+_2026-12-15 16:00 UTC on `studio`_
 
 Reading `stats` this cycle, the most common `prove` error was "Couldn't run the flows against origin/main:" (6 times, mostly makehouse, every cycle), with nothing after the colon: the usage log kept only an error's first line, and these messages put the reason on the lines below. So the log couldn't say why makehouse's `prove` keeps failing.
 
