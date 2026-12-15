@@ -131,12 +131,13 @@ _Starts from `cli`._
 
 ### `cli/init-flat`: Set up a small app with its code at the top
 
-An app whose `server.js` and `app.js` sit next to its `package.json` gets them counted as app code, so `check` asks for a flow when they change.
+An app whose `server.js` and `app.js` sit next to its `package.json` gets them counted as app code, so `check` asks for a flow when they change, and its packages stay out of git.
 
 _Starts from `cli`._
 
 - init counts the files at the top as app code, and leaves out tool configs
 - check asks for a flow when app.js changes
+- init keeps node_modules out of git in a project that doesn't ignore it yet
 
 ### `cli/init-port`: Set up next to another project's app
 

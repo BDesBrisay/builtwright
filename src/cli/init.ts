@@ -221,8 +221,16 @@ export async function init(root: string, options: InitOptions): Promise<void> {
 
   const ignorePath = join(root, ".gitignore");
   const ignore = existsSync(ignorePath) ? readFileSync(ignorePath, "utf8") : "";
-  if (!ignore.split("\n").some((line) => line.trim().replace(/\/$/, "") === WORK_DIR)) {
-    write(ignorePath, `${ignore.trimEnd()}${ignore.trim() ? "\n\n" : ""}# builtwright runs\n${WORK_DIR}/\n`, {
+  const listed = (dir: string) => ignore.split("\n").some((line) => line.trim().replace(/\/$/, "") === dir);
+  const additions = [
+    ...(listed(WORK_DIR) ? [] : [`# builtwright runs\n${WORK_DIR}/`]),
+    // A project new to git would otherwise commit its packages with the first `git add -A`.
+    ...(existsSync(join(root, "package.json")) && !isIgnored(root, "node_modules")
+      ? ["# packages\nnode_modules/"]
+      : []),
+  ];
+  if (additions.length) {
+    write(ignorePath, `${ignore.trimEnd()}${ignore.trim() ? "\n\n" : ""}${additions.join("\n\n")}\n`, {
       overwrite: true,
     });
   }
