@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
@@ -35,7 +35,10 @@ const SOURCE_DIRS = [
   "plugins",
   "middleware",
 ];
-const SOURCE_FILES = ["index.html", "middleware.ts", "middleware.js"];
+/** Code at the top of the folder: `index.html`, `middleware.ts`, or a small app's `server.js` and `app.js`. */
+const ROOT_SOURCE = /^[^.].*\.(?:[cm]?[jt]sx?|vue|svelte|css|html)$/;
+/** Tooling, not app code: `vite.config.ts`, `eslint.config.js`, `.prettierrc.cjs`, type declarations. */
+const ROOT_TOOLING = /(?:^|[.-])config\.|rc\.[cm]?[jt]s$|\.d\.[cm]?ts$|\.(?:test|spec)\./;
 
 export type Detected = {
   name: string;
@@ -79,7 +82,10 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
   const command = script ? `${run} ${script}` : `${run} dev`;
   const include = [
     ...SOURCE_DIRS.filter((dir) => existsSync(join(root, dir))).map((dir) => `${dir}/**`),
-    ...SOURCE_FILES.filter((file) => existsSync(join(root, file))),
+    ...readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && ROOT_SOURCE.test(entry.name) && !ROOT_TOOLING.test(entry.name))
+      .map((entry) => entry.name)
+      .sort(),
   ];
   return {
     name: typeof pkg.name === "string" && pkg.name ? pkg.name : "Product",
