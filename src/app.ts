@@ -1,8 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { connect, createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 /** In `app.url`, it gives each Playwright worker its own copy of the app, on its own port. */
 export const PORT_MARK = "{port}";
@@ -98,17 +100,75 @@ export async function nextFreePort(start: number): Promise<number | undefined> {
   return undefined;
 }
 
-/** Starts a copy of the app for one worker, and waits until it answers. */
+/** A script of the app's server code, with V8's coverage of it. */
+export type ServerScript = {
+  url: string;
+  /** The source's length, when its top-level code ran while coverage was on. */
+  length?: number;
+  functions: { ranges: { startOffset: number; endOffset: number; count: number }[] }[];
+};
+
+const HOOK = new URL("./server-hook.js", import.meta.url).href;
+
+/**
+ * Turns on coverage in each Node process the app starts (see `server-hook.ts`), and returns what
+ * they all ran since the last call. Processes that aren't Node, or have exited, have nothing to say.
+ */
+function serverCoverage() {
+  // Short, so the sockets' paths stay under the 104 characters macOS allows.
+  const dir = mkdtempSync(join(tmpdir(), "bw-"));
+  const ask = (socket: string) =>
+    new Promise<ServerScript[]>((resolve) => {
+      let out = "";
+      const connection = connect(socket, () => connection.write("take"));
+      connection.setEncoding("utf8");
+      connection.on("data", (chunk) => {
+        out += chunk;
+      });
+      connection.once("error", () => resolve([]));
+      connection.once("end", () => {
+        try {
+          resolve(JSON.parse(out) as ServerScript[]);
+        } catch {
+          resolve([]);
+        }
+      });
+      connection.setTimeout(10_000, () => connection.destroy());
+    });
+  return {
+    env: {
+      BUILTWRIGHT_SERVER_COVERAGE: dir,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${HOOK}`.trim(),
+    },
+    take: async () => {
+      const sockets = readdirSync(dir).filter((name) => name.endsWith(".sock"));
+      return (await Promise.all(sockets.map((name) => ask(join(dir, name))))).flat();
+    },
+    remove: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+/** Whether a server script's coverage can be read against the file on disk, offset for offset. */
+export function sameSource(script: ServerScript, content: string) {
+  return /\.[cm]?js$/.test(fileURLToPath(script.url)) && script.length === content.length;
+}
+
+/**
+ * Starts a copy of the app for one worker, and waits until it answers. With `record`, the copy's
+ * Node processes keep coverage, and `takeCoverage` returns what they ran since it was last called.
+ */
 export async function startCopy(
   app: AppCopy,
   worker: number,
-): Promise<{ url: string; stop(): Promise<void> }> {
+  record = false,
+): Promise<{ url: string; stop(): Promise<void>; takeCoverage?: () => Promise<ServerScript[]> }> {
   const port = String(await freePort());
   const fill = (text: string) => text.replaceAll(PORT_MARK, port).replaceAll(WORKER_MARK, String(worker));
   const url = fill(app.url);
   const command = fill(app.command);
   mkdirSync(app.logDir, { recursive: true });
   const logFile = join(app.logDir, `app-${worker}.log`);
+  const coverage = record && process.platform !== "win32" ? serverCoverage() : undefined;
   const log = openSync(logFile, "w");
   const posix = process.platform !== "win32";
   const child = spawn(command, {
@@ -121,6 +181,7 @@ export async function startCopy(
       ...process.env,
       PORT: port,
       ...Object.fromEntries(Object.entries(app.env).map(([name, value]) => [name, fill(value)])),
+      ...coverage?.env,
     },
   });
   closeSync(log);
@@ -148,6 +209,7 @@ export async function startCopy(
     await Promise.race([exit, sleep(5_000, undefined, { ref: false })]);
     kill("SIGKILL");
     process.off("exit", killNow);
+    coverage?.remove();
   };
 
   const deadline = Date.now() + app.timeout;
@@ -160,5 +222,5 @@ export async function startCopy(
     }
     await sleep(100);
   }
-  return { url, stop };
+  return { url, stop, ...(coverage ? { takeCoverage: coverage.take } : {}) };
 }

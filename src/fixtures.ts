@@ -1,5 +1,6 @@
 import { test as base, type PlaywrightWorkerArgs } from "@playwright/test";
 import { type AppCopy, startCopy } from "./app.js";
+import { RECORD_ENV, server } from "./coverage.js";
 import { findSetup } from "./setup.js";
 
 type Running = { url: string; storageState?: Awaited<ReturnType<SavesState>> };
@@ -14,7 +15,15 @@ export function copiesTest(setup?: { file: string; module: Record<string, unknow
   return base.extend<object, { app: Running }>({
     app: [
       async ({ browser }, use, info) => {
-        const copy = await startCopy(info.project.metadata.app as AppCopy, info.parallelIndex);
+        const worker = info.parallelIndex;
+        const config = info.project.metadata.app as AppCopy;
+        const record = !!process.env[RECORD_ENV];
+        // A Node too old for `--import` in NODE_OPTIONS won't start with server coverage: start it without.
+        const copy = await startCopy(config, worker, record).catch((error) =>
+          record && String(error).includes("exited before")
+            ? startCopy(config, worker)
+            : Promise.reject(error),
+        );
         try {
           const running: Running = { url: copy.url };
           if (signIn) {
@@ -24,8 +33,15 @@ export function copiesTest(setup?: { file: string; module: Record<string, unknow
             running.storageState = await page.context().storageState();
             await page.close();
           }
+          if (copy.takeCoverage) {
+            // What starting up and signing in ran belongs to every test this copy serves.
+            server.startup = await copy.takeCoverage();
+            server.take = copy.takeCoverage;
+          }
           await use(running);
         } finally {
+          server.take = undefined;
+          server.startup = [];
           await copy.stop();
         }
       },

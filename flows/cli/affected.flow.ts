@@ -4,7 +4,7 @@ import type { Project } from "../project";
 export default defineFlow<{ project: Project }>({
   title: "Run only the affected tests",
   description:
-    "With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change no test loads runs everything.",
+    "With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change runs the tests whose requests ran the changed lines.",
   slow: true,
   run: async ({ check, parent: { project } }) => {
     const baseline = await project.builtwright("run", "--all");
@@ -76,11 +76,23 @@ export default defineFlow<{ project: Project }>({
       { shot: false },
     );
     await check(
-      "a change to server code no test loads runs every test",
+      "a change to server code runs the tests whose requests ran it",
       async () => {
+        // Each worker's own copy of the app records the server lines its tests' requests run.
         project.edit("app.mjs", "<h1>Todos</h1>", "<h1>Todos</h1><p>Stay on top of it.</p>");
         const { out } = await project.builtwright("run");
-        expect(out).toContain("Running every test: app.mjs changed, and no test loads it in the browser");
+        expect(out).toMatch(/Affected: \d+ of \d+ tests \(\d+ because it runs changed lines of app\.mjs/);
+        expect(out).not.toContain("Running every test");
+      },
+      { shot: false },
+    );
+    await check(
+      "a change to server code no test ran runs no test",
+      async () => {
+        project.edit("app.mjs", 'send(404, page("Not found"', 'send(404, page("Page not found"');
+        project.edit("app.mjs", '"<h1>Not found</h1>"', '"<h1>Page not found</h1>"');
+        const { out } = await project.builtwright("run");
+        expect(out).toContain("Nothing to run");
       },
       { shot: false },
     );
