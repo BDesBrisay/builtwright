@@ -193,6 +193,19 @@ export function startUsage(command: string, attrs: Attrs): Usage | undefined {
 }
 
 /** Appends the spans. Never throws: metrics must not break a command. */
+/**
+ * An error's message as the log keeps it: its first line, and when that line only leads into
+ * more ("Couldn't run the flows against main:"), the line below it that says what went wrong.
+ */
+export function errorSummary(message: string): string {
+  const lines = message.split("\n").map((line) => line.trim());
+  const first = lines[0] ?? "";
+  if (!first.endsWith(":")) return first.slice(0, 200);
+  const rest = lines.slice(1).filter(Boolean);
+  const why = rest.find((line) => /error|failed|timed out|cannot|can't|not found|✘/i.test(line)) ?? rest[0];
+  return (why ? `${first} ${why}` : first).slice(0, 200);
+}
+
 export function writeSpans(spans: Span[]): string | undefined {
   try {
     const dir = metricsDir();

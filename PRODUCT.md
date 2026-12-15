@@ -224,6 +224,7 @@ _Starts from `cli`._
 
 - each command records its duration, project and result, with a span per test
 - `stats` sums up the commands, runs, tests and errors
+- an error that leads into more keeps the reason
 - two checkouts with the same name show apart, by their folders
 - after `stats off` nothing more is recorded
 

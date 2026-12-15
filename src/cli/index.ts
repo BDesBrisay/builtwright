@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { REPORT_DIR } from "../config.js";
-import { type Attrs, projectAttrs, startUsage, usage, writeSpans } from "../metrics.js";
+import { type Attrs, errorSummary, projectAttrs, startUsage, usage, writeSpans } from "../metrics.js";
 import { renderMarkdown } from "../report/markdown.js";
 import { behaviorNear, REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
@@ -229,8 +229,6 @@ function baseAttrs(): Attrs {
   };
 }
 
-const firstLine = (text: string) => (text.split("\n")[0] ?? "").slice(0, 200);
-
 /** Appends this command's spans to the local log. Says once, on a terminal, where it is. */
 function finishUsage(attrs: Attrs): void {
   if (!usage) return;
@@ -256,13 +254,13 @@ try {
     finishUsage({
       "builtwright.exit_code": 1,
       "builtwright.error": "user",
-      "builtwright.error_message": firstLine(error.message),
+      "builtwright.error_message": errorSummary(error.message),
     });
   } else {
     finishUsage({
       "builtwright.exit_code": 1,
       "builtwright.error": "crash",
-      "builtwright.error_message": firstLine(String(error instanceof Error ? error.message : error)),
+      "builtwright.error_message": errorSummary(String(error instanceof Error ? error.message : error)),
     });
     throw error;
   }

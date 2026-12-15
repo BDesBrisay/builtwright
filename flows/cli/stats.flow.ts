@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { defineFlow, expect } from "builtwright";
 import type { Project } from "../project";
 
@@ -37,6 +39,20 @@ export default defineFlow<{ project: Project }>({
         expect(out).toContain("todos");
         expect(out).toContain('No flow "nope"');
         expect(status).toBe(0);
+      },
+      { shot: false },
+    );
+    await check(
+      "an error that leads into more keeps the reason",
+      async () => {
+        project.write("flows/broken.flow.ts", "export default {;\n");
+        await project.builtwright("run");
+        rmSync(join(project.dir, "flows/broken.flow.ts"));
+        const failed = project
+          .spans()
+          .filter((span) => span.attrs["builtwright.error"] === "user")
+          .at(-1);
+        expect(String(failed?.attrs["builtwright.error_message"])).toMatch(/^Couldn't load the flows: \S/);
       },
       { shot: false },
     );
