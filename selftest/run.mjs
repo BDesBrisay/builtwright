@@ -274,6 +274,7 @@ try {
   writeFileSync(join(dir, "app.mjs"), `${serverSource}// A server-side change\n`);
   result = pw("run");
   assert.match(result.out, /Running every test: app\.mjs changed, and no test loads it in the browser/);
+  assert.match(result.out, /A Node server can tell instead: put \{port\} in app\.url/);
   writeFileSync(join(dir, "app.mjs"), serverSource);
 
   step("a checkpoint lets children start where their parent left off");

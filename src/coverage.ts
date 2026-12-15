@@ -302,6 +302,8 @@ class Recorder {
   readonly imprecise = new Set<string>();
   /** Where the pages came from: scripts from there are the app's own. */
   readonly origins = new Set<string>();
+  /** The pages themselves: a script at one of these URLs is inline in its HTML, not a bundle. */
+  readonly documents = new Set<string>();
   private readonly pages = new Map<Page, { precise: boolean; onResponse: (r: Response) => void }>();
   private readonly contexts = new Set<BrowserContext>();
   private readonly browsers = new Set<Browser>();
@@ -328,6 +330,7 @@ class Recorder {
       onResponse: (response: Response) => {
         this.loaded.add(response.url());
         if (response.request().resourceType() === "document") {
+          this.documents.add(response.url());
           try {
             this.origins.add(new URL(response.url()).origin);
           } catch {}
@@ -502,7 +505,9 @@ export async function startRecording(
         whole.add(file);
         ran(file, []);
       }
-      if (!direct.length && isOwn(script.url, recorder.origins)) built.add(script.url);
+      if (!direct.length && isOwn(script.url, recorder.origins) && !recorder.documents.has(script.url)) {
+        built.add(script.url);
+      }
     }
     // Server code, from the app's Node processes: lines where the file on disk is what Node ran.
     const realRoot = serverScripts.length ? realpathSync(list.root) : list.root;
