@@ -96,5 +96,19 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "a change to app code nothing runs asks for covers, and doesn't blame the page's inline script",
+      async () => {
+        project.write("mail.mjs", "export const subject = (count) => `${count} todos left`;\n");
+        project.edit("builtwright.config.ts", '"todos.js"]', '"todos.js", "mail.mjs"]');
+        await project.builtwright("run");
+        project.edit("mail.mjs", "todos left", "todos to go");
+        const { out } = await project.builtwright("run");
+        expect(out).toContain("Running every test: mail.mjs changed, and no test loads it in the browser");
+        expect(out).toContain("Add it to the `covers` of the flows that exercise it");
+        expect(out).not.toContain("built scripts with no source map");
+      },
+      { shot: false },
+    );
   },
 });

@@ -92,6 +92,7 @@ _Starts from `cli`. Slow._
 - adding a function nothing calls runs no test
 - a change to server code runs the tests whose requests ran it
 - a change to server code no test ran runs no test
+- a change to app code nothing runs asks for covers, and doesn't blame the page's inline script
 
 ### `cli/affected-built`: Run only the affected tests of a built app
 
