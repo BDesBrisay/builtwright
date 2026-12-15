@@ -58,6 +58,7 @@ cli  Use BuiltWright in a project
 ├─ base-url  Check a deployed copy of the app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
+├─ init-flat  Set up a small app with its code at the top
 ├─ init-port  Set up next to another project's app
 ├─ linked-folder  Work in a checkout with a link to a folder
 ├─ own-servers  Run flows in parallel, each against its own server
@@ -127,6 +128,15 @@ _Starts from `cli`._
 - an entry that still has its TODO fails too, and a filled-in one passes
 - a `log` of several sentences is a title and its note
 - `status` tells the next agent the plan, the latest work and what isn't verified
+
+### `cli/init-flat`: Set up a small app with its code at the top
+
+An app whose `server.js` and `app.js` sit next to its `package.json` gets them counted as app code, so `check` asks for a flow when they change.
+
+_Starts from `cli`._
+
+- init counts the files at the top as app code, and leaves out tool configs
+- check asks for a flow when app.js changes
 
 ### `cli/init-port`: Set up next to another project's app
 

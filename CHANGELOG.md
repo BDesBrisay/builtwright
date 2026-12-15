@@ -11,6 +11,7 @@
 - `check` and `run` no longer crash with EISDIR when the checkout has an untracked link to a folder.
 - **`init` gives the app its own port when another project's app holds the usual one.** Before, it only warned and wrote the taken port, so the starter flow passed against the other app. Now the config gets the next free port (`PORT` in `app.env`, plus `--port` for frameworks that take one).
 - **`run --base-url` runs every flow.** Local changes don't say what changed on a deployed app, so a staging run no longer stops at "Nothing to run" or picks only locally affected tests.
+- **`init` counts code at the top of the folder.** A small app with `server.js` and `app.js` next to its `package.json` used to get `coverage.include` of only `index.html`, so `check` let changes to them through without a flow. `init` now lists the source files at the top too, leaving out tool configs like `vite.config.js`.
 - `log "<title>"` with several sentences takes the first as the title and the rest as the entry's note.
 
 ## 0.2.0
