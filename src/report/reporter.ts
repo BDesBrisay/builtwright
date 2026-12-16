@@ -93,6 +93,8 @@ export default class BuiltWrightReporter implements Reporter {
   private baseURL = "";
   private shotCount = 0;
   private errorCount = 0;
+  /** The config's own app server, when Playwright starts one at a fixed URL. */
+  private webServer?: { command: string; url?: string };
   private readonly warnings = new Set<string>();
   /** Flows whose own test is in this run, so a descendant failing in one needn't repeat its error. */
   private readonly flowsInRun = new Set<string>();
@@ -107,6 +109,9 @@ export default class BuiltWrightReporter implements Reporter {
 
   onBegin(config: FullConfig, suite: Suite): void {
     this.startedAt = new Date();
+    const server = config.webServer;
+    if (server?.command)
+      this.webServer = { command: server.command, ...(server.url ? { url: server.url } : {}) };
     const project = config.projects.at(-1);
     this.baseURL = project?.metadata.app
       ? "a copy of the app per worker"
@@ -134,6 +139,9 @@ export default class BuiltWrightReporter implements Reporter {
     if (this.errorCount++ && /No tests found/.test(message)) return;
     const at = userFrame(clean(error.stack));
     console.error(`\n✗ ${message}${at && !message.includes(at) ? `\n  at ${at}` : ""}\n`);
+    const timedOut = /Timed out waiting (\d+)ms from config\.webServer/.exec(message);
+    if (timedOut && this.webServer?.url)
+      console.error(`${notAnswering(this.webServer, Number(timedOut[1]))}\n`);
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
@@ -262,6 +270,16 @@ export default class BuiltWrightReporter implements Reporter {
     console.log(`\n${summaryLine(report)}`);
     console.log(`Evidence: ${shown(markdown)}`);
   }
+}
+
+/** Why a started app may never answer at its URL, and what to change. */
+export function notAnswering({ command, url }: { command: string; url?: string }, ms: number): string {
+  let port = "";
+  try {
+    const parsed = new URL(url ?? "");
+    port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+  } catch {}
+  return `\`${command}\` ran, but nothing answered at ${url} within ${ms / 1000}s. If it starts on another port (a dev server's own default, like Vite's 5173), make it use ${port}: in the command (\`vite --port ${port} --strictPort\`, \`next dev -p ${port}\`) or as \`PORT\` in \`app.env\`. Or set \`app.url\` to where it starts, or give it longer with \`app.timeout\` (seconds).`;
 }
 
 const indent = (text: string, spaces: number) =>

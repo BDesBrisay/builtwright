@@ -17,6 +17,7 @@
 - **`init` gives the app its own port when another project's app holds the usual one.** Before, it only warned and wrote the taken port, so the starter flow passed against the other app. Now the config gets the next free port (`PORT` in `app.env`, plus `--port` for frameworks that take one).
 - **`run --base-url` runs every flow.** Local changes don't say what changed on a deployed app, so a staging run no longer stops at "Nothing to run" or picks only locally affected tests.
 - After a `run --base-url`, the next plain `run` starts the app again. It used to keep the deployed URL and say "Nothing answers at … and the config doesn't start the app" until `.builtwright/settings.json` was deleted.
+- When `app.command` never answers at a fixed `app.url` (often a dev server on its own default port, like Vite's 5173), `run` now says so and how to put them on the same port, instead of only "Timed out waiting 120000ms from config.webServer".
 - **`init` counts code at the top of the folder.** A small app with `server.js` and `app.js` next to its `package.json` used to get `coverage.include` of only `index.html`, so `check` let changes to them through without a flow. `init` now lists the source files at the top too, leaving out tool configs like `vite.config.js`.
 - `init` adds `node_modules/` to `.gitignore` when nothing ignores it yet, so the first `git add -A` in a new project doesn't commit its packages.
 - `log "<title>"` with several sentences takes the first as the title and the rest as the entry's note.
