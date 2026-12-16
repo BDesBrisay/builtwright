@@ -57,7 +57,7 @@ export type ResolvedSettings = {
   product: string;
   coverage: { include: string[]; exclude: string[] };
   baseURL: string;
-  /** Whether the config starts the app itself (`app.command`, and no external URL). */
+  /** Whether the config starts the app itself (`app.command`), whatever URL this run used. */
   startsApp: boolean;
   /** What `prove` runs in the old checkout before its flows. */
   proveBuild?: string;
@@ -188,8 +188,9 @@ export function defineConfig(options: BuiltWrightOptions = {}): PlaywrightTestCo
       include: options.coverage?.include ?? ["**"],
       exclude: [...DEFAULT_EXCLUDE, ...(options.coverage?.exclude ?? [])],
     },
-    baseURL,
-    startsApp: !!command,
+    // What the config says, not this run's `--base-url`: the next run reads these before the config.
+    baseURL: options.app?.url ?? "http://localhost:3000",
+    startsApp: !!options.app?.command,
     ...(options.prove?.build ? { proveBuild: options.prove.build } : {}),
   };
   writeIfChanged(join(work, SETTINGS_FILE), `${JSON.stringify(settings, null, 2)}\n`);

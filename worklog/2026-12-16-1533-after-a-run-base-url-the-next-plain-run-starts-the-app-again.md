@@ -1,0 +1,5 @@
+# After a `run --base-url`, the next plain `run` starts the app again
+
+_2026-12-16 15:33 UTC on `studio`_
+
+Suspected bug from the last cycle: in presidential-fighter, 0.2.0 ran against :5173 when :5391 was meant. Reproduced in a scratch copy of it, on main too: `.builtwright/settings.json`, which `run` reads before it loads the config, is written by the config, and with `--base-url` it recorded that URL and "doesn't start the app". Every later plain `run` then failed with "Nothing answers at http://localhost:5391, and the config doesn't start the app" until the file was deleted. The settings now always record the config's own `app.url` and command; a `--base-url` run still runs against the URL it was given. Also checked: changing `app.url` in the config to :5391 makes the next run use :5391 on main (0.2.0 printed the old URL in its "Using the app" line on that first run), and an app on :5173 started in another folder gets the "started in …, not this checkout" warning. New check in cli/base-url (prove: fails on HEAD before the fix). With that scratch copy, a plain run after `--base-url http://localhost:5391` now starts vite and passes on :5173.
