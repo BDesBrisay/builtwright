@@ -9,7 +9,11 @@ export default defineFlow<{ project: Project }>({
     const port = 23_000 + (process.pid % 9_000);
     // The app listens on the next port up, not the one the config waits on.
     project.edit("builtwright.config.ts", '"node app.mjs"', `"PORT=${port + 1} node app.mjs"`);
-    project.edit("builtwright.config.ts", '"http://localhost:{port}"', `"http://localhost:${port}", timeout: 3`);
+    project.edit(
+      "builtwright.config.ts",
+      '"http://localhost:{port}"',
+      `"http://localhost:${port}", timeout: 3`,
+    );
     await check(
       "`run` says nothing answered at the app's URL and how to make the app listen there",
       async () => {
