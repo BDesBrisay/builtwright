@@ -1,0 +1,5 @@
+# A check waits for the page's animations to end before it runs
+
+_2026-12-16 15:31 UTC on `studio`_
+
+Suspected bug from the last cycle: `prove --base 2dd11bc` in bryce.city said the new check "the island rankings open fully on screen, beside the panel" passed without the change, while a hand run against that build failed (left edge at -13px). Not a `prove` bug: `prove` ran the old build on its own port, and a hand `run` of the same flow on the old build in a fresh clone also passed once, then failed on the next try. The rankings slide in with a 0.2 s `translateX(24px)` animation, and the check reads `boundingBox()` right after the click, so it read +10px or -14px depending on timing. Each `check` now first waits (up to 2 s, also capped outside the page in case `page.clock` fakes its timers) for running animations and transitions that end; spinners and other endless ones are skipped. With the fix, `prove` reports the bryce.city flow failing on the old build 3 runs out of 3, bryce.city's 15 tests still pass, and builtwright's own 21 pass. New flow cli/settle (prove: fails on origin/main).

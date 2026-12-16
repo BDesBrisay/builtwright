@@ -68,6 +68,7 @@ cli  Use BuiltWright in a project
 ├─ prove-looks  Prove a change to how something looks
 ├─ quick  Run the quick flows
 ├─ reused-app  Reuse an app that's already running
+├─ settle  Check where things come to rest
 ├─ stats  See how BuiltWright is doing
 └─ weak-checks  Find checks that don't prove what they claim
 site  Open the website
@@ -226,6 +227,14 @@ _Starts from `cli`._
 - an app started in another folder is named, with how to stop it
 - its own app that's older than the code is called stale
 - prove names the app in its way and how to start the old version beside it
+
+### `cli/settle`: Check where things come to rest
+
+A check waits for the page's animations to end before it runs, so a check that measures a panel sliding in reads where the panel stops, not wherever it happened to be.
+
+_Starts from `cli`._
+
+- a check that measures a sliding panel reads where it stops
 
 ### `cli/stats`: See how BuiltWright is doing
 
