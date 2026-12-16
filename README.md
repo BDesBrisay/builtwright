@@ -115,7 +115,7 @@ export default defineFlow({
 
 - **The file's path is its id**, and its parent is the flow of the folder it sits in. Adding a flow is adding a file; there's no registry.
 - **Each test replays its chain** from the root, then runs its own steps. `npx builtwright run home/search` runs that flow and everything under it.
-- **`check(name, fn)`** is one claim about the product. The name goes into the spec, so write it as a plain string; the report shows a screenshot of each check passing or failing.
+- **`check(name, fn)`** is one claim about the product. The name goes into the spec, so write it as a plain string; the report shows a screenshot of each check passing or failing. It first waits for the page's animations to end, so it measures where things come to rest.
 - `run` also gets `shot(caption, locator?)`, `note(text)`, `parent` (what the parent's `run` returned; type it with `defineFlow<{ orderId: string }>`) and `subject` (below).
 
 ### Subjects and expected failures
