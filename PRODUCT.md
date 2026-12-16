@@ -70,7 +70,8 @@ cli  Use BuiltWright in a project
 ├─ reused-app  Reuse an app that's already running
 ├─ settle  Check where things come to rest
 ├─ stats  See how BuiltWright is doing
-└─ weak-checks  Find checks that don't prove what they claim
+├─ weak-checks  Find checks that don't prove what they claim
+└─ wrong-port  Start an app that listens somewhere else
 site  Open the website
 └─ copy-install  Copy the install command
 ```
@@ -255,6 +256,14 @@ _Starts from `cli`._
 
 - `check` names flows that do the same thing under different names
 - `run` names a check that passed without asserting anything
+
+### `cli/wrong-port`: Start an app that listens somewhere else
+
+When `app.command` starts the app on another port than `app.url` (a dev server's own default), `run` says so and how to point them at the same port, instead of only timing out.
+
+_Starts from `cli`._
+
+- `run` says nothing answered at the app's URL and how to make the app listen there
 
 ### `site`: Open the website
 
