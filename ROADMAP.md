@@ -4,12 +4,13 @@ Where the project is going, and where it is right now. Keep it short and current
 
 ## Now
 
-- Publish 0.3.0 (Bryce; it now also has the `init` port fix, `--base-url` running every flow, the `log` split, server coverage for per-worker Node apps, the `init` fixes for flat apps, `prove` naming the app in its way and `stats` keeping error reasons), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
+- Publish 0.3.0 (Bryce; it now also has the `init` port fix, `--base-url` running every flow, the `log` split, server coverage for per-worker Node apps, the `init` fixes for flat apps, `prove` naming the app in its way, `stats` keeping error reasons, and server coverage that no longer hangs tsx apps and reads their TypeScript line by line), then move studio projects with visual checks to `toHaveScreenshot`, and turn on `build.sourcemap` in bryce.city and makehouse so their plain runs pick tests.
 - After 0.3.0 is in the studio projects: read `stats` again to see how many `prove` passes were real (new `prove.unchanged` and `prove.expect_fail` counts), how often `run` reuses a stale or foreign app, and why makehouse's `prove` keeps failing (errors now keep their reason).
-- Try server coverage on real framework servers (Express with tsx, Next, Remix, SvelteKit): read TypeScript through source maps instead of counting the whole file, and measure what the hook costs in startup and request time. (On Atlas, plain JS, the hook cost nothing measurable and a server-line change ran 2 of 74 tests.)
+- Try server coverage on framework servers that build their own server code (Next, Remix, SvelteKit): their pages run from bundles in `.next/` or `build/`, which aren't project files, so `run` needs to read those bundles' source maps the way it reads tsx's. (Express with tsx works: a one-line change ran 2 of 3 tests, a change to types ran none, and the hook added about 0.2 s to each copy's start and nothing measurable per request.)
 
 ## Next
 
+- Don't count what the request that checks the app is up runs (`app.url`) for every test: on the tsx app, a change to the home page's handler ran all 3 tests because the readiness check loads the home page.
 - Try checkpoints in a project whose slow flows sit under a slow parent, and measure the difference (Atlas's don't: its slow flows' parent takes under a second).
 
 ## Later

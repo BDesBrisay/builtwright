@@ -55,6 +55,7 @@ _Generated from the flows by `builtwright check`. Edit the flows, not this secti
 cli  Use BuiltWright in a project
 ├─ affected  Run only the affected tests
 ├─ affected-built  Run only the affected tests of a built app
+├─ affected-ts  Run only the affected tests of a TypeScript server
 ├─ base-url  Check a deployed copy of the app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
@@ -102,6 +103,16 @@ _Starts from `cli`. Slow._
 
 - a change to the Clear completed handler runs only the clear flow and its parent
 - without a source map, a change runs every test and says to turn source maps on
+
+### `cli/affected-ts`: Run only the affected tests of a TypeScript server
+
+When the app's server is TypeScript that a loader such as tsx compiles as Node loads it, `run` reads the source map of the code Node ran, so a server change runs only the tests whose requests ran the changed lines, and a change to types alone runs none.
+
+_Starts from `cli`. Slow._
+
+- a change to a server line runs only the tests whose requests ran it
+- a change to a server line no test ran runs no test
+- a change to types alone runs no test
 
 ### `cli/base-url`: Check a deployed copy of the app
 

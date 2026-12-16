@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
+import { executedLines, linesUp } from "../coverage.js";
 
 const dir = mkdtempSync(join(tmpdir(), "bw-hook-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -89,4 +90,21 @@ describe("server coverage hook", () => {
     expect(ready, out).toBe(true);
     expect(sockets, out).toHaveLength(1);
   }, 60_000);
+});
+
+describe("TypeScript that Node runs itself", () => {
+  const file = "type Id = number;\nconst add = (a: Id, b: Id): Id => a + b;\nadd(1, 2);\n";
+  // What Node 24 runs for it: types blanked to spaces, and a sourceURL comment after.
+  const ran = `${file.replace("type Id = number;", " ".repeat(17)).replaceAll(": Id", "    ")}\n//# sourceURL=file:///app.ts`;
+
+  it("lines up with the file, so the lines that ran are the file's lines", () => {
+    expect(linesUp(ran, file)).toBe(true);
+    const top = { ranges: [{ startOffset: 0, endOffset: ran.length, count: 1 }] };
+    expect(executedLines(ran.slice(0, file.length), [top])).toEqual([[2, 3]]);
+  });
+
+  it("doesn't line up when the code moved", () => {
+    expect(linesUp(`"use strict";\n${ran}`, file)).toBe(false);
+    expect(linesUp(`${ran}\nconsole.log(1);`, file)).toBe(false);
+  });
 });
