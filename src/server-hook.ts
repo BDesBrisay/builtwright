@@ -10,6 +10,7 @@ import { Session } from "node:inspector/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isMainThread } from "node:worker_threads";
 
 const dir = process.env.BUILTWRIGHT_SERVER_COVERAGE;
 /** The app files `run` records against (`RECORD_ENV` in coverage.ts). */
@@ -62,4 +63,6 @@ async function start(dir: string, list: string) {
   process.once("exit", () => rmSync(socket, { force: true }));
 }
 
-if (dir && list) await start(dir, list).catch(() => {});
+// Node runs `--import` in a loader's worker thread too (tsx's, for one). The app's code runs on the
+// main thread, and a second profiler and socket in the loader's thread can hang the app's start.
+if (dir && list && isMainThread) await start(dir, list).catch(() => {});
