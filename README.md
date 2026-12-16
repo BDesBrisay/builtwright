@@ -192,7 +192,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
   It prints how many it picked and why, and `Nothing to run` when no test runs the changed code.
 
-  Server code counts too when each worker starts its own copy of the app (`{port}` in `app.url`) and the server runs in Node. `run` turns on Node's coverage in the copy's processes, so each test records the server lines its own requests ran; what ran while the app started, or while `setup` signed in, counts for every test. TypeScript or other code Node doesn't run as it's written on disk counts as the whole file.
+  Server code counts too when each worker starts its own copy of the app (`{port}` in `app.url`) and the server runs in Node. `run` turns on Node's coverage in the copy's processes, so each test records the server lines its own requests ran; what ran while the app started, or while `setup` signed in, counts for every test. TypeScript run through a loader such as tsx counts line by line too, through the source map of the code Node ran; code Node runs changed with no source map counts as the whole file. What the request that checks the app is up runs (`app.url`) counts for every test.
 
   When it can't tell, it runs everything and says why: the config or `package.json` changed, or an app file no test ran changed, such as server code of a shared app or one not in Node. List those files in the `covers` of the flows that exercise them, and the next change to them runs just those flows and what's under them:
 

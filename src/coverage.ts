@@ -161,6 +161,33 @@ export type SourceMap = {
 
 const maps = new Map<string, Promise<SourceMap | undefined>>();
 
+/** A server script's map, read once per version of its code: the runner keeps the code it was sent. */
+const serverMaps = new Map<
+  string,
+  { source: string; found: Promise<{ map: SourceMap; url: string } | undefined> }
+>();
+const serverMapOf = (url: string, source: string) => {
+  const known = serverMaps.get(url);
+  if (known?.source === source) return known.found;
+  const found = sourceMapOf(url, source);
+  serverMaps.set(url, { source, found });
+  return found;
+};
+
+/**
+ * Whether the code Node ran is the file with its types blanked out, as Node's own TypeScript support
+ * runs it: the same length and line breaks, plus only comments (Node's `sourceURL`) after it.
+ */
+export function linesUp(ran: string, file: string) {
+  if (ran.length < file.length || !/^\s*(?:\/\/[^\n]*\s*)*$/.test(ran.slice(file.length))) return false;
+  for (let at = file.indexOf("\n"); at >= 0; at = file.indexOf("\n", at + 1))
+    if (ran[at] !== "\n") return false;
+  for (let at = ran.indexOf("\n"); at >= 0 && at < file.length; at = ran.indexOf("\n", at + 1)) {
+    if (file[at] !== "\n") return false;
+  }
+  return true;
+}
+
 const fetchMap = (url: string) => {
   if (!maps.has(url)) {
     maps.set(
@@ -234,6 +261,15 @@ export function sourceFiles(
       try {
         const absolute = path.startsWith("file://") ? fileURLToPath(path) : path;
         const inside = relative(root, absolute).split("\\").join("/");
+        if (known.has(inside)) file = inside;
+      } catch {}
+    }
+    if (!file && !isAbsolute(path) && mapUrl.startsWith("file:")) {
+      // Server code: a source next to the script, as TypeScript's own maps name it.
+      try {
+        const inside = relative(root, fileURLToPath(new URL(path, mapUrl)))
+          .split(sep)
+          .join("/");
         if (known.has(inside)) file = inside;
       } catch {}
     }
@@ -482,6 +518,28 @@ export async function startRecording(
       const content = read(file)!;
       files[file] = { blob: blobId(content), lines: unionLines(files[file]?.lines ?? [], lines) };
     };
+    /** Records the sources a script's map names, line by line. False when it names no project file. */
+    const mapped = (
+      source: string,
+      functions: readonly V8Function[],
+      found: { map: SourceMap; url: string },
+      root: string,
+      /** A file known to be what the map was made from, when the map leaves its content out. */
+      known?: string,
+    ) => {
+      const sources = sourceFiles(found.map, found.url, root, list.files);
+      if (!sources.size) return false;
+      const lines = mappedLines(source, functions, found.map.mappings);
+      for (const [index, file] of sources) {
+        if (!read(file)) continue;
+        const content = found.map.sourcesContent?.[index];
+        const current =
+          typeof content === "string" ? content === read(file)!.toString("utf8") : file === known;
+        if (!current) whole.add(file);
+        ran(file, lines.get(index) ?? []);
+      }
+      return true;
+    };
     for (const script of recorder.scripts) {
       const direct = filesFor(script.url, list.root, list.files).filter((file) => read(file));
       const same = direct.filter((file) => script.source === read(file)!.toString("utf8"));
@@ -491,16 +549,7 @@ export async function startRecording(
       }
       // Built or transformed: the source map says which sources it holds and which of their lines ran.
       const found = script.source === undefined ? undefined : await sourceMapOf(script.url, script.source);
-      const sources = found ? sourceFiles(found.map, found.url, list.root, list.files) : new Map();
-      if (found && sources.size) {
-        const lines = mappedLines(script.source!, script.functions, found.map.mappings);
-        for (const [index, file] of sources) {
-          if (!read(file)) continue;
-          if (found.map.sourcesContent?.[index] !== read(file)!.toString("utf8")) whole.add(file);
-          ran(file, lines.get(index) ?? []);
-        }
-        continue;
-      }
+      if (found && mapped(script.source!, script.functions, found, list.root)) continue;
       for (const file of direct) {
         whole.add(file);
         ran(file, []);
@@ -509,17 +558,31 @@ export async function startRecording(
         built.add(script.url);
       }
     }
-    // Server code, from the app's Node processes: lines where the file on disk is what Node ran.
+    // Server code, from the app's Node processes: lines where the file on disk is what Node ran,
+    // or what the source map of the code Node ran says (TypeScript through a loader such as tsx).
     const realRoot = serverScripts.length ? realpathSync(list.root) : list.root;
     for (const script of serverScripts) {
       const file = relative(realRoot, fileURLToPath(script.url)).split(sep).join("/");
       if (!list.files.includes(file) || !read(file)) continue;
-      const source = read(file)!.toString("utf8");
-      if (sameSource(script, source)) ran(file, executedLines(source, script.functions));
-      else {
-        whole.add(file);
-        ran(file, []);
+      const content = read(file)!.toString("utf8");
+      if (sameSource(script, content)) {
+        ran(file, executedLines(content, script.functions));
+        continue;
       }
+      if (script.source !== undefined) {
+        const found = await serverMapOf(script.url, script.source);
+        const unchanged = script.disk === createHash("sha1").update(content).digest("hex");
+        if (found && mapped(script.source, script.functions, found, realRoot, unchanged ? file : undefined)) {
+          continue;
+        }
+        // Types turned into spaces (Node's own TypeScript support): the code lines up with the file.
+        if (linesUp(script.source, content)) {
+          ran(file, executedLines(script.source.slice(0, content.length), script.functions));
+          continue;
+        }
+      }
+      whole.add(file);
+      ran(file, []);
     }
     for (const url of recorder.loaded) {
       for (const file of filesFor(url, list.root, list.files)) {

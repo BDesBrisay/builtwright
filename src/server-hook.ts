@@ -5,11 +5,12 @@
  * server code its own requests ran. It imports nothing from the rest of BuiltWright, so the app
  * loads as little as possible.
  */
+import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, rmSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread } from "node:worker_threads";
 
 const dir = process.env.BUILTWRIGHT_SERVER_COVERAGE;
@@ -18,6 +19,7 @@ const list = process.env.BUILTWRIGHT_RECORD;
 
 type Coverage = {
   result: {
+    scriptId: string;
     url: string;
     functions: { functionName: string; ranges: { startOffset: number; endOffset: number }[] }[];
   }[];
@@ -37,16 +39,47 @@ async function start(dir: string, list: string) {
    * coverage only lists the functions that ran since, so it's remembered from then.
    */
   const lengths = new Map<string, number>();
+  /**
+   * The code Node ran, for scripts that aren't the file on disk as written (TypeScript through a
+   * loader such as tsx, or anything else a loader changed). It's sent once per script, and the runner
+   * keeps it; it reads the script's source map, or its lines when they line up with the file's.
+   */
+  const sent = new Set<string>();
+  let debugging = false;
+  const sourceOf = async (script: Coverage["result"][number], length: number | undefined) => {
+    if (sent.has(script.url)) return undefined;
+    sent.add(script.url);
+    try {
+      const path = fileURLToPath(script.url);
+      const text = readFileSync(path, "utf8");
+      if (/\.[cm]?js$/.test(path) && text.length === length) return undefined;
+      if (!debugging) {
+        await session.post("Debugger.enable");
+        debugging = true;
+      }
+      const { scriptSource } = (await session.post("Debugger.getScriptSource", {
+        scriptId: script.scriptId,
+      })) as { scriptSource: string };
+      // What the file held when Node ran it, for source maps that leave its content out (tsx's do).
+      return { source: scriptSource, disk: createHash("sha1").update(text).digest("hex") };
+    } catch {
+      return undefined;
+    }
+  };
   /** What ran since the last time: taking precise coverage resets its counts. */
   const take = async () => {
     const { result } = (await session.post("Profiler.takePreciseCoverage")) as Coverage;
-    return result
-      .filter((script) => urls.has(script.url))
-      .map((script) => {
-        const top = script.functions.find((fn) => fn.ranges[0]?.startOffset === 0 && !fn.functionName);
-        if (top && !lengths.has(script.url)) lengths.set(script.url, top.ranges[0]!.endOffset);
-        return { ...script, length: lengths.get(script.url) };
-      });
+    return Promise.all(
+      result
+        .filter((script) => urls.has(script.url))
+        .map(async (script) => {
+          const top = script.functions.find((fn) => fn.ranges[0]?.startOffset === 0 && !fn.functionName);
+          if (top && !lengths.has(script.url)) lengths.set(script.url, top.ranges[0]!.endOffset);
+          const length = lengths.get(script.url);
+          const { url, functions } = script;
+          return { url, functions, length, ...(await sourceOf(script, length)) };
+        }),
+    );
   };
   const socket = join(dir, `${process.pid}.sock`);
   const server = createServer((connection) => {

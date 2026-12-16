@@ -105,6 +105,10 @@ export type ServerScript = {
   url: string;
   /** The source's length, when its top-level code ran while coverage was on. */
   length?: number;
+  /** The code Node ran, when it isn't the file on disk as written (TypeScript through a loader). */
+  source?: string;
+  /** With `source`: the sha1 of the file on disk when Node ran it. */
+  disk?: string;
   functions: { ranges: { startOffset: number; endOffset: number; count: number }[] }[];
 };
 
@@ -117,6 +121,7 @@ const HOOK = new URL("./server-hook.js", import.meta.url).href;
 function serverCoverage() {
   // Short, so the sockets' paths stay under the 104 characters macOS allows.
   const dir = mkdtempSync(join(tmpdir(), "bw-"));
+  const sources = new Map<string, Pick<ServerScript, "source" | "disk">>();
   const ask = (socket: string) =>
     new Promise<ServerScript[]>((resolve) => {
       let out = "";
@@ -142,7 +147,14 @@ function serverCoverage() {
     },
     take: async () => {
       const sockets = readdirSync(dir).filter((name) => name.endsWith(".sock"));
-      return (await Promise.all(sockets.map((name) => ask(join(dir, name))))).flat();
+      const scripts = (await Promise.all(sockets.map((name) => ask(join(dir, name))))).flat();
+      // Each process sends a script's code once: every later take gets it from here.
+      for (const script of scripts) {
+        if (script.source !== undefined)
+          sources.set(script.url, { source: script.source, disk: script.disk });
+        else Object.assign(script, sources.get(script.url));
+      }
+      return scripts;
     },
     remove: () => rmSync(dir, { recursive: true, force: true }),
   };
