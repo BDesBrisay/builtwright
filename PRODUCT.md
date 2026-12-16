@@ -123,6 +123,7 @@ _Starts from `cli`._
 
 - a local run records what each test runs
 - with nothing changed locally, it still runs every flow against the deployed URL, minus those that write
+- once the deployed copy is gone, a plain run starts the local app again
 
 ### `cli/checkpoint`: Start children from a checkpoint
 

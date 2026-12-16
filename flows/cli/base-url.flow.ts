@@ -44,5 +44,17 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+
+    deployed.kill();
+    await check(
+      "once the deployed copy is gone, a plain run starts the local app again",
+      async () => {
+        const { status, out } = await project.builtwright("run", "todos", "--subject", "work");
+        expect(out).not.toContain("Nothing answers");
+        expect(out).toMatch(/\d+ passed/);
+        expect(status).toBe(0);
+      },
+      { shot: false },
+    );
   },
 });
