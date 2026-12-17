@@ -1,10 +1,20 @@
 import { test as base, type PlaywrightWorkerArgs } from "@playwright/test";
 import { type AppCopy, startCopy } from "./app.js";
-import { RECORD_ENV, server } from "./coverage.js";
+import { RECORD_ENV, server, withoutRepeats } from "./coverage.js";
 import { findSetup } from "./setup.js";
 
 type Running = { url: string; storageState?: Awaited<ReturnType<SavesState>> };
 type SavesState = Awaited<ReturnType<PlaywrightWorkerArgs["browser"]["newContext"]>>["storageState"];
+
+/** One more request like the one that found the app up, read to the end so its work is done. */
+async function askAgain(url: string) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "manual" });
+    await response.arrayBuffer();
+  } catch {
+    // What it ran is still taken out; a failed request ran less.
+  }
+}
 
 /**
  * Playwright's `test`, with one copy of the app per worker: tests that run at the same time never
@@ -25,6 +35,11 @@ export function copiesTest(setup?: { file: string; module: Record<string, unknow
             : Promise.reject(error),
         );
         try {
+          // The request that found the app up ran a request's work, not just starting up: ask once
+          // more, so what a request runs every time counts only for the tests whose requests run it.
+          const ready = copy.takeCoverage
+            ? withoutRepeats(await copy.takeCoverage(), await askAgain(copy.url).then(copy.takeCoverage))
+            : [];
           const running: Running = { url: copy.url };
           if (signIn) {
             const page = await browser.newPage({ baseURL: copy.url });
@@ -35,7 +50,7 @@ export function copiesTest(setup?: { file: string; module: Record<string, unknow
           }
           if (copy.takeCoverage) {
             // What starting up and signing in ran belongs to every test this copy serves.
-            server.startup = await copy.takeCoverage();
+            server.startup = [...ready, ...(await copy.takeCoverage())];
             server.take = copy.takeCoverage;
           }
           await use(running);
