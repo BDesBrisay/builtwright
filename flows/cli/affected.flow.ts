@@ -97,6 +97,24 @@ export default defineFlow<{ project: Project }>({
       { shot: false },
     );
     await check(
+      "a change to what only the request that checks the app is up runs runs no test",
+      async () => {
+        // `run` asks for / to see the app is up, signed out: only that request is sent to sign in.
+        // Every test is signed in, so none of them runs the redirect's own line.
+        project.edit(
+          "app.mjs",
+          'if (!signedIn) return send(303, "", { location: "/login" });',
+          'if (!signedIn) {\n      return send(303, "", { location: "/login" });\n    }',
+        );
+        expect((await project.builtwright("run", "--all")).status).toBe(0);
+        project.edit("app.mjs", '{ location: "/login" });\n    }', '{ location: "/login?next=/" });\n    }');
+        const { status, out } = await project.builtwright("run");
+        expect(out).toContain("Nothing to run");
+        expect(status).toBe(0);
+      },
+      { shot: false },
+    );
+    await check(
       "a change to app code nothing runs asks for covers, and doesn't blame the page's inline script",
       async () => {
         project.write("mail.mjs", "export const subject = (count) => `${count} todos left`;\n");

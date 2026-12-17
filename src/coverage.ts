@@ -43,8 +43,8 @@ type V8Function = { ranges: { startOffset: number; endOffset: number; count: num
  * The lines that ran, from V8's block coverage. Ranges are nested and come outer first, so
  * painting them in order leaves each character marked by its innermost block.
  */
-function paint(source: string, functions: readonly V8Function[]): Uint8Array {
-  const ran = new Uint8Array(source.length);
+function paint(length: number, functions: readonly V8Function[]): Uint8Array {
+  const ran = new Uint8Array(length);
   for (const fn of functions) {
     for (const range of fn.ranges) ran.fill(range.count > 0 ? 1 : 0, range.startOffset, range.endOffset);
   }
@@ -52,7 +52,7 @@ function paint(source: string, functions: readonly V8Function[]): Uint8Array {
 }
 
 export function executedLines(source: string, functions: readonly V8Function[]): LineRanges {
-  const ran = paint(source, functions);
+  const ran = paint(source.length, functions);
   const ranges: LineRanges = [];
   let line = 1;
   let lineRan = false;
@@ -71,6 +71,39 @@ export function executedLines(source: string, functions: readonly V8Function[]):
   }
   close();
   return ranges;
+}
+
+/**
+ * What the app ran getting ready, less what a request runs every time: from `first`, what ran
+ * through the request that found the app up, take out the code `again` (one more such request) ran.
+ * What's left, like module set-up and the first request's compiling, ran once for every test. What
+ * the request ran is a request's work, and counts for the tests whose own requests run it.
+ */
+export function withoutRepeats(first: ServerScript[], again: ServerScript[]): ServerScript[] {
+  const end = (script: ServerScript) =>
+    Math.max(0, ...script.functions.flatMap((fn) => fn.ranges.map((range) => range.endOffset)));
+  // A script can run in several of the app's processes: what any of them ran again counts.
+  const repeated = new Map<string, Uint8Array>();
+  for (const script of again) {
+    const ran = paint(end(script), script.functions);
+    const seen = repeated.get(script.url) ?? new Uint8Array(0);
+    const both = seen.length > ran.length ? seen : ran;
+    for (const [i, value] of (both === seen ? ran : seen).entries()) both[i] ||= value;
+    repeated.set(script.url, both);
+  }
+  return first.map((script) => {
+    const repeat = repeated.get(script.url);
+    if (!repeat) return script;
+    const ran = paint(end(script), script.functions);
+    const ranges = [{ startOffset: 0, endOffset: ran.length, count: 0 }];
+    for (let i = 0; i < ran.length; i++) {
+      if (!ran[i] || repeat[i]) continue;
+      const from = i;
+      while (i < ran.length && ran[i] && !repeat[i]) i++;
+      ranges.push({ startOffset: from, endOffset: i, count: 1 });
+    }
+    return { ...script, functions: [{ ranges }] };
+  });
 }
 
 const toRanges = (lines: Iterable<number>): LineRanges =>
@@ -128,7 +161,7 @@ export function mappedLines(
   functions: readonly V8Function[],
   mappings: string,
 ): Map<number, LineRanges> {
-  const ran = paint(source, functions);
+  const ran = paint(source.length, functions);
   const used = new Map<number, Set<number>>();
   let start = 0;
   for (const segments of decodeMappings(mappings)) {

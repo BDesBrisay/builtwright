@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
-import { executedLines, linesUp } from "../coverage.js";
+import { executedLines, linesUp, withoutRepeats } from "../coverage.js";
 
 const dir = mkdtempSync(join(tmpdir(), "bw-hook-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -184,5 +184,62 @@ describe("TypeScript that Node runs itself", () => {
   it("doesn't line up when the code moved", () => {
     expect(linesUp(`"use strict";\n${ran}`, file)).toBe(false);
     expect(linesUp(`${ran}\nconsole.log(1);`, file)).toBe(false);
+  });
+});
+
+describe("what getting the app ready ran", () => {
+  const source = [
+    'const greeting = "hi";', // 1: set-up, runs once
+    "function handle(first) {", // 2
+    "  if (first) warm();", // 3: a request's work
+    "  return greeting;", // 4
+    "}", // 5
+    "function warm() {", // 6
+    "  return 1;", // 7: only the first request
+    "}", // 8
+    "", //
+  ].join("\n");
+  const at = (text: string) => source.indexOf(text);
+  const span = (from: string, to: string, count: number) => ({
+    startOffset: at(from),
+    endOffset: at(to) + to.length,
+    count,
+  });
+  const url = "file:///app.mjs";
+
+  it("keeps set-up and what only the first request ran, and leaves out what a request runs every time", () => {
+    const first = [
+      {
+        url,
+        functions: [
+          { ranges: [{ startOffset: 0, endOffset: source.length, count: 1 }] },
+          { ranges: [span("function handle", "return greeting;\n}", 1)] },
+          { ranges: [span("function warm", "return 1;\n}", 1)] },
+        ],
+      },
+    ];
+    // V8 after a take: only the functions that ran since, with counts since.
+    const again = [
+      {
+        url,
+        functions: [
+          { ranges: [span("function handle", "return greeting;\n}", 1), span("warm();", "warm();", 0)] },
+          { ranges: [span("function warm", "return 1;\n}", 0)] },
+        ],
+      },
+    ];
+    const [ready] = withoutRepeats(first, again);
+    expect(executedLines(source, ready!.functions)).toEqual([
+      [1, 1],
+      [3, 3],
+      [6, 8],
+    ]);
+  });
+
+  it("leaves scripts the second request didn't run as they were", () => {
+    const first = [
+      { url, functions: [{ ranges: [{ startOffset: 0, endOffset: source.length, count: 1 }] }] },
+    ];
+    expect(withoutRepeats(first, [])).toEqual(first);
   });
 });
