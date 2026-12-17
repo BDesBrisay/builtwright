@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { changedLines, isNewFunction } from "../cli/affected.js";
 import { titlesGrep } from "../cli/run.js";
@@ -7,6 +11,7 @@ import {
   executedLines,
   filesFor,
   mappedLines,
+  readMap,
   sourceFiles,
   sourceMapOf,
   unionLines,
@@ -171,5 +176,49 @@ describe("source maps", () => {
     const map = { version: 3, sources: ["a.js"], mappings: "AAAA" };
     const source = `a();\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(map)).toString("base64")}\n`;
     expect((await sourceMapOf("http://localhost/a.js", source))?.map.sources).toEqual(["a.js"]);
+  });
+
+  it("joins an index map, as Turbopack writes one per chunk, into one", () => {
+    const map = readMap({
+      version: 3,
+      sections: [
+        {
+          offset: { line: 0, column: 0 },
+          map: { sources: ["a.ts"], sourcesContent: ["a"], mappings: "AAAA" },
+        },
+        // The second module starts 2 lines down, 3 columns in.
+        { offset: { line: 2, column: 3 }, map: { sources: ["b.ts"], mappings: "AACA,EAAC;AACA" } },
+      ],
+    });
+    expect(map?.sources).toEqual(["a.ts", "b.ts"]);
+    expect(map?.sourcesContent).toEqual(["a", null]);
+    expect(decodeMappings(map!.mappings)).toEqual([
+      [[0, 0, 0]],
+      [],
+      [
+        [3, 1, 1],
+        [5, 1, 1],
+      ],
+      [[0, 1, 2]],
+    ]);
+  });
+
+  it("reads the map beside built server code from disk", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "bw-map-"));
+    try {
+      writeFileSync(
+        join(dir, "chunk.js.map"),
+        JSON.stringify({
+          version: 3,
+          sections: [{ offset: { line: 0, column: 0 }, map: { sources: ["a.ts"], mappings: "AAAA" } }],
+        }),
+      );
+      const url = pathToFileURL(join(dir, "chunk.js")).href;
+      const found = await sourceMapOf(url, "a();\n//# sourceMappingURL=chunk.js.map\n");
+      expect(found?.map.sources).toEqual(["a.ts"]);
+      expect(found?.url).toBe(`${url}.map`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

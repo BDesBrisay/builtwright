@@ -1,5 +1,14 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,6 +98,65 @@ describe("server coverage hook", () => {
     expect(out).not.toContain("never answered");
     expect(ready, out).toBe(true);
     expect(sockets, out).toHaveLength(1);
+  }, 60_000);
+});
+
+describe("code a framework runs from elsewhere", () => {
+  it("sends modules Vite's runner names by path, and built chunks with a source map", async () => {
+    // Node and Vite name modules by their real path (/private/var for /var on macOS).
+    const app = realpathSync(mkdtempSync(join(dir, "fw-")));
+    mkdirSync(join(app, ".next"));
+    // Vite's module runner: a project file, compiled, evaluated under the file's path.
+    writeFileSync(join(app, "page.ts"), "export const page = (n: number) => n + 1;\n");
+    // Next's server chunks: built code outside the project's files, with a source map beside it.
+    writeFileSync(
+      join(app, ".next/chunk.mjs"),
+      "export const chunk = 1;\n//# sourceMappingURL=chunk.mjs.map\n",
+    );
+    writeFileSync(join(app, ".next/plain.mjs"), "export const plain = 1;\n");
+    writeFileSync(
+      join(app, "server.mjs"),
+      `import vm from "node:vm";
+import "./.next/chunk.mjs";
+import "./.next/plain.mjs";
+vm.runInThisContext("globalThis.page = (n) => n + 1;\\n//# sourceMappingURL=data:application/json;base64,e30=", { filename: ${JSON.stringify(join(app, "page.ts"))} });
+console.log("ready");
+setInterval(() => {}, 1000);
+`,
+    );
+    writeFileSync(join(app, "list.json"), JSON.stringify({ root: app, files: ["page.ts", "server.mjs"] }));
+    const sockets = mkdtempSync(join(dir, "s-"));
+    const child = spawn(process.execPath, ["server.mjs"], {
+      cwd: app,
+      env: {
+        ...process.env,
+        BUILTWRIGHT_SERVER_COVERAGE: sockets,
+        BUILTWRIGHT_RECORD: join(app, "list.json"),
+        NODE_OPTIONS: `--import ${pathToFileURL(hook).href}`,
+      },
+    });
+    try {
+      await new Promise<void>((resolve) =>
+        child.stdout.on("data", (chunk) => String(chunk).includes("ready") && resolve()),
+      );
+      const [socket] = readdirSync(sockets);
+      const answer = await new Promise<string>((resolve) => {
+        let out = "";
+        const connection = connect(join(sockets, socket!), () => connection.write("take"));
+        connection.on("data", (chunk) => {
+          out += chunk;
+        });
+        connection.once("end", () => resolve(out));
+      });
+      const scripts = JSON.parse(answer) as { url: string; source?: string }[];
+      const at = (file: string) =>
+        scripts.find((script) => script.url === pathToFileURL(join(app, file)).href);
+      expect(at("page.ts")?.source).toContain("globalThis.page");
+      expect(at(".next/chunk.mjs")).toBeDefined();
+      expect(at(".next/plain.mjs")).toBeUndefined();
+    } finally {
+      child.kill();
+    }
   }, 60_000);
 });
 

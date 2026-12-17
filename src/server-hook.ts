@@ -30,6 +30,26 @@ async function start(dir: string, list: string) {
   // Node names modules by their real path, as in /private/var for /var on macOS.
   const real = realpathSync(root);
   const urls = new Set(files.map((file) => pathToFileURL(join(real, file)).href));
+  const inside = pathToFileURL(join(real, "/")).href;
+  /**
+   * Code a framework built from the project's files into a folder of its own, like Next's
+   * `.next/server/chunks/*.js`: kept when it names a source map, which `run` reads to find the files.
+   */
+  const bundles = new Map<string, boolean>();
+  const isBundle = (url: string) => {
+    if (!url.startsWith(inside) || url.includes("/node_modules/") || urls.has(url)) return false;
+    if (!bundles.has(url)) {
+      let mapped = false;
+      try {
+        const end = readFileSync(fileURLToPath(url), "utf8").slice(-1000);
+        mapped = /\/[/*][#@] ?sourceMappingURL=\S+\s*(?:\*\/\s*)?$/.test(end);
+      } catch {}
+      bundles.set(url, mapped);
+    }
+    return bundles.get(url)!;
+  };
+  /** Vite's module runner names the modules it runs by their path, not a file URL. */
+  const href = (url: string) => (url.startsWith("/") ? pathToFileURL(url).href : url);
   const session = new Session();
   session.connect();
   await session.post("Profiler.enable");
@@ -50,7 +70,7 @@ async function start(dir: string, list: string) {
     if (sent.has(script.url)) return undefined;
     sent.add(script.url);
     try {
-      const path = fileURLToPath(script.url);
+      const path = fileURLToPath(href(script.url));
       const text = readFileSync(path, "utf8");
       if (/\.[cm]?js$/.test(path) && text.length === length) return undefined;
       if (!debugging) {
@@ -71,13 +91,13 @@ async function start(dir: string, list: string) {
     const { result } = (await session.post("Profiler.takePreciseCoverage")) as Coverage;
     return Promise.all(
       result
-        .filter((script) => urls.has(script.url))
+        .filter((script) => urls.has(href(script.url)) || isBundle(script.url))
         .map(async (script) => {
           const top = script.functions.find((fn) => fn.ranges[0]?.startOffset === 0 && !fn.functionName);
           if (top && !lengths.has(script.url)) lengths.set(script.url, top.ranges[0]!.endOffset);
           const length = lengths.get(script.url);
-          const { url, functions } = script;
-          return { url, functions, length, ...(await sourceOf(script, length)) };
+          const { functions } = script;
+          return { url: href(script.url), functions, length, ...(await sourceOf(script, length)) };
         }),
     );
   };
