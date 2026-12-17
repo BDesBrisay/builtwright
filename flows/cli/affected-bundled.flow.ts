@@ -60,5 +60,36 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "a change to app code nothing runs doesn't blame the framework's own scripts",
+      async () => {
+        // Like Next's runtime chunks: the page runs them, and their source map names only the framework's files.
+        project.write("runtime.js", "window.framework = 1;\n//# sourceMappingURL=chunk.js.map\n");
+        project.write(
+          "runtime.js.map",
+          JSON.stringify({ version: 3, sources: ["node_modules/framework/runtime.ts"], mappings: "AAAA" }),
+        );
+        project.edit(
+          "app.mjs",
+          'if (url.pathname === "/todos.js") {',
+          'if (url.pathname.startsWith("/_framework/")) {\n    const file = url.pathname.endsWith(".map") ? "runtime.js.map" : "runtime.js";\n    return send(200, readFileSync(new URL(`./${file}`, import.meta.url)), { "content-type": "text/javascript" });\n  }\n  if (url.pathname === "/todos.js") {',
+        );
+        project.edit(
+          "app.mjs",
+          '<script src="/todos.js"></script>',
+          '<script src="/_framework/chunk.js"></script><script src="/todos.js"></script>',
+        );
+        project.write("mail.mjs", "export const subject = (count) => `${count} todos left`;\n");
+        project.edit("builtwright.config.ts", '"todos.js"]', '"todos.js", "mail.mjs"]');
+        await build();
+        const baseline = await project.builtwright("run", "--all");
+        expect(baseline.status, baseline.out).toBe(0);
+        project.edit("mail.mjs", "todos left", "todos to go");
+        const { out } = await project.builtwright("run");
+        expect(out).toContain("Running every test: mail.mjs changed, and no test loads it in the browser");
+        expect(out).not.toContain("built scripts with no source map");
+      },
+      { shot: false },
+    );
   },
 });

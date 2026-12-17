@@ -630,6 +630,8 @@ export async function startRecording(
       // Built or transformed: the source map says which sources it holds and which of their lines ran.
       const found = script.source === undefined ? undefined : await sourceMapOf(script.url, script.source);
       if (found && mapped(script.source!, script.functions, found, list.root)) continue;
+      // A map that names none of the project's files: the framework's own code, like Next's runtime.
+      if (found && !direct.length) continue;
       for (const file of direct) {
         whole.add(file);
         ran(file, []);
