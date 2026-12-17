@@ -6,7 +6,15 @@ export default defineFlow<{ project: Project }>({
   description:
     "With no flows named, `run` picks the tests that run the code changed since the last run, plus each one's parent, and says why. It counts every page and window a test opens, keeps changes a narrower run left out, and ignores a new function until something calls it. A server-side change runs the tests whose requests ran the changed lines.",
   slow: true,
+  // Ten runs of the todo app's flows, each starting the app: over the 2 minutes the other cli flows get on CI.
+  timeout: 240_000,
   run: async ({ check, parent: { project } }) => {
+    // The redirect for a signed-out visit on a line of its own, for the readiness check below.
+    project.edit(
+      "app.mjs",
+      'if (!signedIn) return send(303, "", { location: "/login" });',
+      'if (!signedIn) {\n      return send(303, "", { location: "/login" });\n    }',
+    );
     const baseline = await project.builtwright("run", "--all");
     expect(baseline.status, baseline.out).toBe(0);
     await check(
@@ -100,13 +108,7 @@ export default defineFlow<{ project: Project }>({
       "a change to what only the request that checks the app is up runs runs no test",
       async () => {
         // `run` asks for / to see the app is up, signed out: only that request is sent to sign in.
-        // Every test is signed in, so none of them runs the redirect's own line.
-        project.edit(
-          "app.mjs",
-          'if (!signedIn) return send(303, "", { location: "/login" });',
-          'if (!signedIn) {\n      return send(303, "", { location: "/login" });\n    }',
-        );
-        expect((await project.builtwright("run", "--all")).status).toBe(0);
+        // Every test is signed in, so none of them runs the redirect's own line (split out above).
         project.edit("app.mjs", '{ location: "/login" });\n    }', '{ location: "/login?next=/" });\n    }');
         const { status, out } = await project.builtwright("run");
         expect(out).toContain("Nothing to run");
