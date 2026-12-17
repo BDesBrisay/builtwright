@@ -9,6 +9,7 @@ Roadmap Now item. A worker's server coverage started with everything its app cop
 How: right after the app answers, the `app` fixture takes coverage (A), makes one more request to `app.url` and reads it to the end, and takes again (B). `withoutRepeats` (coverage.ts) keeps from A only the characters B didn't run: what a request does every time drops out, and what ran once (module set-up, Next's module factories, the dev server compiling the page, code only a first request runs) stays for every test. What `setup` ran while signing in still counts for every test, as before. V8 lists a function that ran before with count 0 after a take, so B's inner blocks and nested functions are exact.
 
 Proof:
+
 - New check in cli/affected: the fixture's `/` sends a signed-out visitor to /login, which only the readiness request does (every test is signed in); a change to that redirect line now runs nothing. `prove`: fails on origin/main at that check.
 - Unit tests for `withoutRepeats`.
 - Scratch Next 16 dev app (home page calls greet(), notes page calls shout(), both in app/greet.ts): a change to greet() ran 2 of 2 tests, now 1 of 2 (home); a change to shout() still runs only notes. Output in the studio report folder.
