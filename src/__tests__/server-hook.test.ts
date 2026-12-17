@@ -56,11 +56,18 @@ writeFileSync(
   join(dir, "loader.mjs"),
   'import { register } from "node:module";\nregister("./hooks.mjs", import.meta.url);\n',
 );
-writeFileSync(join(dir, "app.mjs"), 'await import("./more.mjs");\nconsole.log("ready");\n');
+// It stays up until its stdin closes, so the test can see its socket before the exit removes it.
+writeFileSync(
+  join(dir, "app.mjs"),
+  'await import("./more.mjs");\nconsole.log("ready");\nprocess.stdin.resume();\n',
+);
 writeFileSync(join(dir, "more.mjs"), "export const more = 1;\n");
 writeFileSync(join(dir, "list.json"), JSON.stringify({ root: dir, files: ["app.mjs", "more.mjs"] }));
 
-/** Starts app.mjs with the hook and the loader, and says whether it got to the end, and which sockets it opened. */
+/**
+ * Starts app.mjs with the hook and the loader, and says whether it got to the end, and which sockets
+ * it opened. The app waits for its stdin to close, which the test does once it has looked.
+ */
 const start = (sockets: string) =>
   new Promise<{ ready: boolean; sockets: string[]; out: string }>((resolve) => {
     const child = spawn(
@@ -80,7 +87,10 @@ const start = (sockets: string) =>
     let opened: string[] = [];
     child.stdout.on("data", (chunk) => {
       out += chunk;
-      if (out.includes("ready")) opened = readdirSync(sockets);
+      if (out.includes("ready") && child.stdin.writable) {
+        opened = readdirSync(sockets);
+        child.stdin.end();
+      }
     });
     child.stderr.on("data", (chunk) => {
       out += chunk;
