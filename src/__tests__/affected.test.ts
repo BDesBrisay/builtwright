@@ -178,6 +178,23 @@ describe("source maps", () => {
     expect((await sourceMapOf("http://localhost/a.js", source))?.map.sources).toEqual(["a.js"]);
   });
 
+  it("looks for a map beside a script, but not beside a page's inline script", async () => {
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      asked.push(String(input));
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    try {
+      await sourceMapOf("http://localhost:4100/notes", "go();");
+      await sourceMapOf("http://localhost:4100/", "go();");
+      await sourceMapOf("http://localhost:4100/assets/app-1a2b.js", "go();");
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(asked).toEqual(["http://localhost:4100/assets/app-1a2b.js.map"]);
+  });
+
   it("joins an index map, as Turbopack writes one per chunk, into one", () => {
     const map = readMap({
       version: 3,

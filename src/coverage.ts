@@ -296,7 +296,10 @@ export async function sourceMapOf(
   }
   let mapUrl: string;
   try {
-    mapUrl = new URL(ref ?? `${new URL(url).pathname.split("/").at(-1)}.map`, url).href;
+    const name = new URL(url).pathname.split("/").at(-1)!;
+    // A page's own inline scripts carry the page's URL: there's no `<page>.map` to look for.
+    if (!ref && !/\.[cm]?js$/.test(name)) return undefined;
+    mapUrl = new URL(ref ?? `${name}.map`, url).href;
   } catch {
     return undefined;
   }
