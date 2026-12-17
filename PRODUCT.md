@@ -97,6 +97,7 @@ _Starts from `cli`. Slow._
 - a change to server code runs the tests whose requests ran it
 - a change to server code no test ran runs no test
 - a change to app code nothing runs asks for covers, and doesn't blame the page's inline script
+- recording doesn't ask the app for a source map of the page itself
 
 ### `cli/affected-built`: Run only the affected tests of a built app
 

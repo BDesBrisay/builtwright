@@ -110,5 +110,27 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "recording doesn't ask the app for a source map of the page itself",
+      async () => {
+        // The page has an inline script, whose URL is the page's: there's no /login.map to fetch.
+        project.edit(
+          "app.mjs",
+          "const url = new URL(req.url, `http://localhost:${PORT}`);",
+          'const url = new URL(req.url, `http://localhost:${PORT}`);\n  appendFileSync("requests.log", `${url.pathname}\\n`);',
+        );
+        project.edit(
+          "app.mjs",
+          'import { readFileSync } from "node:fs";',
+          'import { appendFileSync, readFileSync } from "node:fs";',
+        );
+        const { status, out } = await project.builtwright("run", "--all");
+        expect(status, out).toBe(0);
+        const requests = project.read("requests.log").split("\n");
+        expect(requests).toContain("/todos.js");
+        expect(requests.filter((path) => path.endsWith(".map"))).toEqual([]);
+      },
+      { shot: false },
+    );
   },
 });
