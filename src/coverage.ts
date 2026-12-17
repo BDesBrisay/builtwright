@@ -159,6 +159,69 @@ export type SourceMap = {
   mappings: string;
 };
 
+/** An index map: Turbopack's, for one, made of one map per module, each from a line and column on. */
+type IndexMap = { sections: { offset: { line: number; column: number }; map?: unknown }[] };
+
+const encodeVlq = (value: number) => {
+  let rest = value < 0 ? (-value << 1) | 1 : value << 1;
+  let out = "";
+  do {
+    let digit = rest & 31;
+    rest >>>= 5;
+    if (rest) digit |= 32;
+    out += BASE64[digit];
+  } while (rest);
+  return out;
+};
+
+/**
+ * A source map from what a file holds: a plain map as it is, an index map joined into one. Only
+ * the parts `run` reads are kept: each segment's column, source and source line.
+ */
+export function readMap(json: unknown): SourceMap | undefined {
+  const plain = (map: unknown): map is SourceMap =>
+    !!map && typeof (map as SourceMap).mappings === "string" && Array.isArray((map as SourceMap).sources);
+  if (plain(json)) return json;
+  const sections = (json as IndexMap | undefined)?.sections;
+  if (!Array.isArray(sections)) return undefined;
+  const sources: (string | null)[] = [];
+  const sourcesContent: (string | null)[] = [];
+  const lines: [number, number, number][][] = [];
+  for (const { offset, map } of sections) {
+    if (!plain(map) || !offset) continue;
+    const base = sources.length;
+    map.sources.forEach((source, index) => {
+      sources.push(source && map.sourceRoot ? `${map.sourceRoot.replace(/\/?$/, "/")}${source}` : source);
+      sourcesContent.push(map.sourcesContent?.[index] ?? null);
+    });
+    decodeMappings(map.mappings).forEach((segments, index) => {
+      const line = offset.line + index;
+      lines[line] ??= [];
+      for (const segment of segments) {
+        if (segment.length < 3) continue;
+        const column = segment[0]! + (index === 0 ? offset.column : 0);
+        lines[line].push([column, base + segment[1]!, segment[2]!]);
+      }
+    });
+  }
+  let source = 0;
+  let sourceLine = 0;
+  const mappings = Array.from(lines, (segments = []) => {
+    let column = 0;
+    return segments
+      .sort((a, b) => a[0] - b[0])
+      .map(([at, index, line]) => {
+        const text = `${encodeVlq(at - column)}${encodeVlq(index - source)}${encodeVlq(line - sourceLine)}A`;
+        column = at;
+        source = index;
+        sourceLine = line;
+        return text;
+      })
+      .join(",");
+  }).join(";");
+  return { sources, sourcesContent, mappings };
+}
+
 const maps = new Map<string, Promise<SourceMap | undefined>>();
 
 /** A server script's map, read once per version of its code: the runner keeps the code it was sent. */
@@ -193,10 +256,8 @@ const fetchMap = (url: string) => {
     maps.set(
       url,
       fetch(url, { signal: AbortSignal.timeout(5000) })
-        .then((response) => (response.ok ? (response.json() as Promise<SourceMap>) : undefined))
-        .then((map) =>
-          map && typeof map.mappings === "string" && Array.isArray(map.sources) ? map : undefined,
-        )
+        .then((response) => (response.ok ? response.json() : undefined))
+        .then(readMap)
         .catch(() => undefined),
     );
   }
@@ -227,8 +288,8 @@ export async function sourceMapOf(
       const text = header.endsWith(";base64")
         ? Buffer.from(body, "base64").toString("utf8")
         : decodeURIComponent(body);
-      const map = JSON.parse(text) as SourceMap;
-      return typeof map.mappings === "string" && Array.isArray(map.sources) ? { map, url } : undefined;
+      const map = readMap(JSON.parse(text));
+      return map ? { map, url } : undefined;
     } catch {
       return undefined;
     }
@@ -238,6 +299,15 @@ export async function sourceMapOf(
     mapUrl = new URL(ref ?? `${new URL(url).pathname.split("/").at(-1)}.map`, url).href;
   } catch {
     return undefined;
+  }
+  if (mapUrl.startsWith("file:") && url.startsWith("file:")) {
+    // Server code built to disk, like Next's chunks: the map is a file beside it, read as it is now.
+    try {
+      const map = readMap(JSON.parse(readFileSync(fileURLToPath(mapUrl), "utf8")));
+      return map ? { map, url: mapUrl } : undefined;
+    } catch {
+      return undefined;
+    }
   }
   if (!/^https?:/.test(mapUrl)) return undefined;
   const map = await fetchMap(mapUrl);
@@ -482,6 +552,16 @@ const isOwn = (url: string, origins: ReadonlySet<string>) => {
   }
 };
 
+/** A built server script's code, when the file on disk is still what Node ran. */
+function builtSource(script: ServerScript) {
+  try {
+    const text = readFileSync(fileURLToPath(script.url), "utf8");
+    return script.length === undefined || script.length === text.length ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Starts recording a test; the returned function stops and writes what it ran. */
 export async function startRecording(
   page: Page,
@@ -563,7 +643,14 @@ export async function startRecording(
     const realRoot = serverScripts.length ? realpathSync(list.root) : list.root;
     for (const script of serverScripts) {
       const file = relative(realRoot, fileURLToPath(script.url)).split(sep).join("/");
-      if (!list.files.includes(file) || !read(file)) continue;
+      if (!list.files.includes(file)) {
+        // Built from project files, like Next's server chunks: its source map says which.
+        const source = script.source ?? builtSource(script);
+        const found = source === undefined ? undefined : await serverMapOf(script.url, source);
+        if (found) mapped(source!, script.functions, found, realRoot);
+        continue;
+      }
+      if (!read(file)) continue;
       const content = read(file)!.toString("utf8");
       if (sameSource(script, content)) {
         ran(file, executedLines(content, script.functions));

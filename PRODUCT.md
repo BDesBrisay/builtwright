@@ -55,6 +55,7 @@ _Generated from the flows by `builtwright check`. Edit the flows, not this secti
 cli  Use BuiltWright in a project
 ├─ affected  Run only the affected tests
 ├─ affected-built  Run only the affected tests of a built app
+├─ affected-bundled  Run only the affected tests of a bundled server
 ├─ affected-ts  Run only the affected tests of a TypeScript server
 ├─ base-url  Check a deployed copy of the app
 ├─ checkpoint  Start children from a checkpoint
@@ -105,6 +106,15 @@ _Starts from `cli`. Slow._
 
 - a change to the Clear completed handler runs only the clear flow and its parent
 - without a source map, a change runs every test and says to turn source maps on
+
+### `cli/affected-bundled`: Run only the affected tests of a bundled server
+
+When a framework such as Next, SvelteKit or React Router runs the server code from a bundle it built (Next's `.next/` chunks) or from modules its dev server compiled, `run` reads their source maps to see which project lines each test's requests ran, so a server change runs only the tests it affects.
+
+_Starts from `cli`. Slow._
+
+- a change to a server line runs only the tests whose requests ran it
+- a change to a server line no test ran runs no test
 
 ### `cli/affected-ts`: Run only the affected tests of a TypeScript server
 

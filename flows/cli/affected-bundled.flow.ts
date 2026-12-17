@@ -1,0 +1,64 @@
+import { join } from "node:path";
+import { defineFlow, expect } from "builtwright";
+import type { Project } from "../project";
+
+const rolldown = join(process.cwd(), "node_modules/.bin/rolldown");
+
+/**
+ * Builds the server the way Next's dev server does: one bundle outside the project's files, with
+ * an index source map beside it (one section per module, here the app 2 lines down).
+ */
+const BUILD = `import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+execFileSync(${JSON.stringify(rolldown)}, ["app.mjs", "--platform", "node", "--format", "esm", "--sourcemap", "--file", "server.built.mjs"]);
+const code = readFileSync("server.built.mjs", "utf8");
+const map = JSON.parse(readFileSync("server.built.mjs.map", "utf8"));
+writeFileSync("server.built.mjs", "// Built by the bundler.\\n// Don't edit.\\n" + code);
+writeFileSync("server.built.mjs.map", JSON.stringify({ version: 3, sections: [{ offset: { line: 2, column: 0 }, map }] }));
+`;
+
+export default defineFlow<{ project: Project }>({
+  title: "Run only the affected tests of a bundled server",
+  description:
+    "When a framework such as Next, SvelteKit or React Router runs the server code from a bundle it built (Next's `.next/` chunks) or from modules its dev server compiled, `run` reads their source maps to see which project lines each test's requests ran, so a server change runs only the tests it affects.",
+  slow: true,
+  run: async ({ check, parent: { project } }) => {
+    const build = async () => {
+      const { status, out } = await project.exec(process.execPath, "build.mjs");
+      expect(status, out).toBe(0);
+    };
+    project.write("build.mjs", BUILD);
+    project.write(".gitignore", "node_modules\n.builtwright/\nserver.built.mjs*\n");
+    project.edit("builtwright.config.ts", '"node app.mjs"', '"node server.built.mjs"');
+    await project.commit("Run the server from a bundle");
+    await build();
+    const baseline = await project.builtwright("run", "--all");
+    expect(baseline.status, baseline.out).toBe(0);
+    await check(
+      "a change to a server line runs only the tests whose requests ran it",
+      async () => {
+        project.edit("app.mjs", "<h1>Todos</h1>", "<h1>Todos</h1><p>Stay on top of it.</p>");
+        await build();
+        const { out } = await project.builtwright("run");
+        expect(out).toMatch(/Affected: \d+ of \d+ tests \(\d+ because it runs changed lines of app\.mjs/);
+        expect(out).not.toContain("Running every test");
+      },
+      { shot: false },
+    );
+    await check(
+      "a change to a server line no test ran runs no test",
+      async () => {
+        project.edit(
+          "app.mjs",
+          'page("Not found", "<h1>Not found</h1>")',
+          'page("Page not found", "<h1>Page not found</h1>")',
+        );
+        await build();
+        const { out } = await project.builtwright("run");
+        expect(out).toContain("Nothing to run");
+      },
+      { shot: false },
+    );
+  },
+});
