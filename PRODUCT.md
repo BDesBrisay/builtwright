@@ -27,7 +27,7 @@ Developers who build web apps with coding agents, and the agents themselves. The
 - `src/spec.ts` and `src/meta.ts` generate and compare the Behavior section.
 - `src/metrics.ts` records each command, and each test a run ran, as spans in `~/.builtwright/metrics/events.jsonl`, shared by every project on the machine and never sent anywhere. `src/cli/stats.ts` is `stats`, which sums them up.
 - `src/cli/` has a file per command. `check.ts` is the guard that hooks and CI run; `handoff.ts` is `status` and `log`; `prove.ts` runs flows against the code from before a change.
-- `templates/` is what `init` writes into a project. `docs/` is the website, served from `main`.
+- `templates/` is what `init` writes into a project. Generated instructions require a full local run and check before merging. Only `init --ci` adds a GitHub Actions workflow. `docs/` is the website, served from `main`.
 
 ## Run it locally
 
@@ -60,6 +60,7 @@ cli  Use BuiltWright in a project
 ├─ base-url  Check a deployed copy of the app
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
+├─ init-ci  Choose where BuiltWright runs
 ├─ init-flat  Set up a small app with its code at the top
 ├─ init-port  Set up next to another project's app
 ├─ linked-folder  Work in a checkout with a link to a folder
@@ -158,6 +159,16 @@ _Starts from `cli`._
 - an entry that still has its TODO fails too, and a filled-in one passes
 - a `log` of several sentences is a title and its note
 - `status` tells the next agent the plan, the latest work and what isn't verified
+
+### `cli/init-ci`: Choose where BuiltWright runs
+
+Setup gives every checkout local pre-merge instructions. GitHub Actions requires an explicit opt-in.
+
+_Starts from `cli`._
+
+- init asks agents to run the full suite locally before merging and creates no workflow
+- init --ci adds the GitHub Actions workflow
+- local setup flags an existing workflow and preserves custom edits even with --force
 
 ### `cli/init-flat`: Set up a small app with its code at the top
 

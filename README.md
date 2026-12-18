@@ -8,12 +8,12 @@
 
 BuiltWright keeps your product's spec, work log and browser tests in the repo. Any coding agent (Claude Code, Codex, Cursor, Copilot) can pick up where the last one stopped, and every change is proven in a real browser before it merges. It works with any web app: React, Next.js, Vue, Svelte, Angular or plain HTML.
 
-| It adds                                 | What it's for                                                                                          |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `PRODUCT.md`                            | What the product is, how it's built and run, and a Behavior section generated from the tests           |
-| `ROADMAP.md`, `worklog/`                | What's happening now and next, and what each change did, so you can switch agents mid-project          |
-| `flows/`                                | Playwright tests shaped as a tree of user journeys. Each flow starts where its parent ends             |
-| `AGENTS.md`, agent hooks, GitHub Action | The rules for agents, and `builtwright check`, which fails when app code changes without a test or log |
+| It adds                  | What it's for                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `PRODUCT.md`             | What the product is, how it's built and run, and a Behavior section generated from the tests           |
+| `ROADMAP.md`, `worklog/` | What's happening now and next, and what each change did, so you can switch agents mid-project          |
+| `flows/`                 | Playwright tests shaped as a tree of user journeys. Each flow starts where its parent ends             |
+| `AGENTS.md`, agent hooks | The rules for agents, and `builtwright check`, which fails when app code changes without a test or log |
 
 ## Quick start
 
@@ -24,7 +24,11 @@ npm install -D builtwright @playwright/test
 npx builtwright init
 ```
 
-`init` detects your framework, package manager and dev server, writes the files above (plus `builtwright.config.ts` and a starter flow), adds hooks for Cursor and Claude Code and a GitHub Actions workflow, and downloads Chromium.
+`init` detects your framework, package manager and dev server, writes the files above (plus `builtwright.config.ts` and a starter flow), sets up local agent hooks and downloads Chromium.
+
+Before merging a PR, run `npx builtwright run --all` locally on the latest PR commit, then `npx builtwright check`. Both must pass. Commit `AGENTS.md` so the same instructions come with every checkout.
+
+To opt into GitHub Actions, run `npx builtwright init --ci`. This adds a workflow that runs every flow and uploads evidence on pull requests and pushes to the default branch. Hosted runs and artifacts can consume your GitHub allowance. Plain `init` and `init --no-ci` preserve existing workflows. To switch an existing project to local runs, disable its BuiltWright workflow on GitHub or remove `.github/workflows/builtwright.yml` from the repository.
 
 **2. Ask your coding agent:**
 
@@ -50,6 +54,8 @@ To have every agent use BuiltWright in all your projects, add this to your globa
 In web app projects, use BuiltWright: `npm i -D builtwright @playwright/test`, then `npx builtwright init`.
 In a project that has it, start with `npx builtwright status`, prove each change with a flow,
 run `npx builtwright run`, record it with `npx builtwright log "<what you did>"`, and finish with `npx builtwright check`.
+Before merging a PR, run `npx builtwright run --all` locally on its latest commit, then `npx builtwright check`.
+Merge only when both pass. Enable hosted CI only on explicit request.
 ```
 
 ## The loop
@@ -71,7 +77,7 @@ flowchart LR
 3. `npx builtwright run` starts the app (or reuses a running one) and runs the flows. It prints a line per test, and for each failure the check that failed, what the page showed, a screenshot and the trace. It also writes evidence: a markdown report with a screenshot of every check.
 4. `npx builtwright check` regenerates the Behavior section of `PRODUCT.md` and fails if app code changed without a flow.
 5. When the agent tries to stop early, the stop hook sends it back with what's missing: a flow, or a passing run of its latest changes.
-6. In CI, the same check runs and every flow runs. A comment on the PR shows how intended behavior changed and each flow's result, and links to the screenshots and traces.
+6. Before merging, the agent runs the full suite locally with `npx builtwright run --all` and finishes with `npx builtwright check`.
 
 A failing run tells the agent exactly what broke:
 
@@ -234,7 +240,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 | Command                         |                                                                                                                                                                                                                                                            |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx builtwright init`          | Set up a project. `--no-install`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                                      |
+| `npx builtwright init`          | Set up a project. `--no-install`, `--ci`, `--no-ci`, `--hooks cursor,claude\|none`, `--force`                                                                                                                                                              |
 | `npx builtwright run [flow...]` | Run flows and their subtrees; with none named, the tests the changes since the last run affect (in CI or with `--base-url`, all). `--all`, `--quick`, `--subject`, `--grep`, `--headed`, `--ui`, `--read-only`, `--base-url <url>`, `-- <playwright args>` |
 | `npx builtwright check`         | Flows load and type-check, the spec is current, app changes come with flow and work-log changes. `--base <ref>`, `--ci`                                                                                                                                    |
 | `npx builtwright prove`         | Run the changed flows against the app from before the change, where they should fail. `--base <ref>`                                                                                                                                                       |

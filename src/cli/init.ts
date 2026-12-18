@@ -185,6 +185,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     );
   }
 
+  const workflowPath = join(gitRoot, ".github", "workflows", "builtwright.yml");
   if (options.ci) {
     const pm = found.packageManager;
     const branch =
@@ -213,9 +214,10 @@ export async function init(root: string, options: InitOptions): Promise<void> {
       yarn: "yarn install --frozen-lockfile",
       bun: "bun install",
     }[pm];
-    write(
-      join(gitRoot, ".github", "workflows", "builtwright.yml"),
-      template("workflow.yml", { branch, dir, setupSteps, install }),
+    write(workflowPath, template("workflow.yml", { branch, dir, setupSteps, install }));
+  } else if (existsSync(workflowPath)) {
+    console.log(
+      "Found .github/workflows/builtwright.yml. To run only locally, disable the workflow on GitHub or remove the file from the repository.",
     );
   }
 
@@ -236,12 +238,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
 
   for (const file of written) console.log(`  wrote ${file}`);
-  const shared = [
-    agentsPath,
-    claudePath,
-    ...hooks.map(hookPath),
-    join(gitRoot, ".github", "workflows", "builtwright.yml"),
-  ];
+  const shared = [agentsPath, claudePath, ...hooks.map(hookPath), ...(options.ci ? [workflowPath] : [])];
   for (const path of shared.filter((path) => existsSync(path) && isIgnored(gitRoot, path))) {
     const file = toPosix(relative(root, path));
     console.log(
