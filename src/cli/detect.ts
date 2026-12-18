@@ -68,6 +68,18 @@ function detectPackageManager(dir: string): PackageManager {
 const portIn = (script: string) =>
   Number(script.match(/(?:--port[ =]|-p\s+|PORT=)(\d{2,5})/)?.[1]) || undefined;
 
+/**
+ * A script that serves a production build listens where that server does, not where the
+ * framework's dev server would: `vite preview` on 4173, and Node servers such as SvelteKit's
+ * `node build` and `react-router-serve` on `PORT`, else 3000. Those take no `--port`.
+ */
+function productionServer(script: string, framework: string | undefined) {
+  if (/\bvite\s+preview\b/.test(script)) return { port: 4173, portFlag: true };
+  if (/\b(?:react-router-serve|remix-serve)\b/.test(script)) return { port: 3000, portFlag: false };
+  if (/^\s*node\s/.test(script)) return { port: framework === "Astro" ? 4321 : 3000, portFlag: false };
+  return undefined;
+}
+
 export function detect(root: string, lockfileDirs: readonly string[] = [root]): Detected {
   const pkgPath = join(root, "package.json");
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : {};
@@ -77,7 +89,8 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
   const packageManager = lockfileDirs.map(detectPackageManager).find((pm) => pm !== "npm") ?? "npm";
   const script = ["dev", "start", "serve"].find((name) => scripts[name]);
   const fixedPort = script ? portIn(scripts[script]!) : undefined;
-  const port = fixedPort || framework?.port || 3000;
+  const server = (script && productionServer(scripts[script]!, framework?.name)) || framework;
+  const port = fixedPort || server?.port || 3000;
   const run = packageManager === "npm" ? "npm run" : packageManager;
   const command = script ? `${run} ${script}` : `${run} dev`;
   const include = [
@@ -97,7 +110,7 @@ export function detect(root: string, lockfileDirs: readonly string[] = [root]): 
       ? {}
       : {
           onPort: (other: number) => ({
-            command: framework?.portFlag
+            command: server?.portFlag
               ? `${command}${packageManager === "npm" ? " --" : ""} --port ${other}`
               : command,
             url: `http://localhost:${other}`,
