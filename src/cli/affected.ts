@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { type FilesList, type LineRanges, PARTS_DIR, type TestUse } from "../coverage.js";
 import { toPosix, writeIfChanged } from "../discover.js";
 import type { FlowMeta } from "../meta.js";
@@ -150,6 +159,20 @@ export function changedLines(diff: string): LineRanges {
 const overlaps = (a: LineRanges, b: LineRanges) =>
   a.some(([from, to]) => b.some(([start, end]) => from <= end && start <= to));
 
+/** A server script's path from the project's root, for messages. */
+function shortPath(root: string, url: string) {
+  try {
+    const path = fileURLToPath(url);
+    for (const base of [root, realpathSync(root)]) {
+      const rel = relative(base, path);
+      if (!rel.startsWith("..")) return toPosix(rel);
+    }
+    return path;
+  } catch {
+    return url;
+  }
+}
+
 /** Each test's title: its flow's id, with the subject in brackets. */
 export const titlesOf = (flow: FlowMeta) =>
   flow.subjects.length ? flow.subjects.map((s) => `${flow.id} [${s.name}]`) : [flow.id];
@@ -224,7 +247,8 @@ export function selectAffected(
   const diffs = new Map<string, LineRanges | undefined>();
   const unmapped: string[] = [];
   for (const file of changed.filter((f) => !f.startsWith(`${flowsDir}/`) && f !== product)) {
-    const users = Object.entries(map.tests).filter(([, files]) => files[file]);
+    // Only tests that still exist: a renamed or removed flow's record says nothing about this run.
+    const users = Object.entries(map.tests).filter(([title, files]) => files[file] && titles.includes(title));
     if (!users.length) {
       if (map.snapshot[file] && isApp(settings, file)) unmapped.push(file);
       continue;
@@ -247,12 +271,15 @@ export function selectAffected(
   for (const file of unmapped) {
     const covering = flows.filter((flow) => flow.covers.length && matchesAny(file, flow.covers));
     if (!covering.length) {
-      const bundle = map.built?.at(-1);
+      const serverBundle = map.built?.filter((url) => url.startsWith("file:")).at(-1);
+      const pageBundle = map.built?.filter((url) => !url.startsWith("file:")).at(-1);
       return {
         all: true,
-        reason: bundle
-          ? `${file} changed, and no test loads it in the browser. The page runs built scripts with no source map (${bundle.replace(/^https?:\/\/[^/]+/, "")}), so the run can't see which source they came from. If ${file} is part of them, turn source maps on in the build (Vite: \`build: { sourcemap: true }\`, or "hidden"); if not, add it to the \`covers\` of the flows that exercise it`
-          : `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those${settings.baseURL?.includes("{port}") ? "" : ". A Node server can tell instead: put {port} in app.url, so each worker starts its own copy and runs see which of its lines each test runs"}`,
+        reason: serverBundle
+          ? `${file} changed, and no test's requests run it. The server runs built code with no source map (${shortPath(root, serverBundle)}), so the run can't see which source it came from. If ${file} is part of it, turn source maps on in the server build (Vite, SvelteKit, React Router: \`build: { sourcemap: true }\`; Next with webpack: \`experimental: { serverSourceMaps: true }\`); if not, add it to the \`covers\` of the flows that exercise it`
+          : pageBundle
+            ? `${file} changed, and no test loads it in the browser. The page runs built scripts with no source map (${pageBundle.replace(/^https?:\/\/[^/]+/, "")}), so the run can't see which source they came from. If ${file} is part of them, turn source maps on in the build (Vite: \`build: { sourcemap: true }\`, or "hidden"); if not, add it to the \`covers\` of the flows that exercise it`
+            : `${file} changed, and no test loads it in the browser. Add it to the \`covers\` of the flows that exercise it, and later runs can pick just those${settings.baseURL?.includes("{port}") ? "" : ". A Node server can tell instead: put {port} in app.url, so each worker starts its own copy and runs see which of its lines each test runs"}`,
       };
     }
     subtree(

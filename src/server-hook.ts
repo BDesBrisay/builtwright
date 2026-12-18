@@ -6,7 +6,7 @@
  * loads as little as possible.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -21,7 +21,10 @@ type Coverage = {
   result: {
     scriptId: string;
     url: string;
-    functions: { functionName: string; ranges: { startOffset: number; endOffset: number }[] }[];
+    functions: {
+      functionName: string;
+      ranges: { startOffset: number; endOffset: number; count: number }[];
+    }[];
   }[];
 };
 
@@ -33,20 +36,25 @@ async function start(dir: string, list: string) {
   const inside = pathToFileURL(join(real, "/")).href;
   /**
    * Code a framework built from the project's files into a folder of its own, like Next's
-   * `.next/server/chunks/*.js`: kept when it names a source map, which `run` reads to find the files.
+   * `.next/server/chunks/*.js`: "mapped" when it names a source map or has one beside it, which
+   * `run` reads to find the files. Without one, only its name is sent, so `run` can say why it
+   * can't tell which tests a server change affects.
    */
-  const bundles = new Map<string, boolean>();
-  const isBundle = (url: string) => {
-    if (!url.startsWith(inside) || url.includes("/node_modules/") || urls.has(url)) return false;
+  const bundles = new Map<string, "mapped" | "unmapped" | undefined>();
+  const bundleOf = (url: string) => {
+    if (!url.startsWith(inside) || url.includes("/node_modules/") || urls.has(url)) return undefined;
     if (!bundles.has(url)) {
-      let mapped = false;
+      let kind: "mapped" | "unmapped" | undefined;
       try {
-        const end = readFileSync(fileURLToPath(url), "utf8").slice(-1000);
-        mapped = /\/[/*][#@] ?sourceMappingURL=\S+\s*(?:\*\/\s*)?$/.test(end);
+        const path = fileURLToPath(url);
+        const end = readFileSync(path, "utf8").slice(-1000);
+        if (/\/[/*][#@] ?sourceMappingURL=\S+\s*(?:\*\/\s*)?$/.test(end) || existsSync(`${path}.map`))
+          kind = "mapped";
+        else if (/\.[cm]?js$/.test(path)) kind = "unmapped";
       } catch {}
-      bundles.set(url, mapped);
+      bundles.set(url, kind);
     }
-    return bundles.get(url)!;
+    return bundles.get(url);
   };
   /** Vite's module runner names the modules it runs by their path, not a file URL. */
   const href = (url: string) => (url.startsWith("/") ? pathToFileURL(url).href : url);
@@ -89,9 +97,16 @@ async function start(dir: string, list: string) {
   /** What ran since the last time: taking precise coverage resets its counts. */
   const take = async () => {
     const { result } = (await session.post("Profiler.takePreciseCoverage")) as Coverage;
-    return Promise.all(
+    const unmapped = result
+      .filter((script) => bundleOf(script.url) === "unmapped")
+      // Code, not data such as Next's manifests: a function inside it ran, not just its top level.
+      .filter((script) =>
+        script.functions.some((fn) => fn.ranges[0]!.startOffset > 0 && fn.ranges[0]!.count > 0),
+      )
+      .map((script) => ({ url: script.url, functions: [], unmapped: true }));
+    const scripts = await Promise.all(
       result
-        .filter((script) => urls.has(href(script.url)) || isBundle(script.url))
+        .filter((script) => urls.has(href(script.url)) || bundleOf(script.url) === "mapped")
         .map(async (script) => {
           const top = script.functions.find((fn) => fn.ranges[0]?.startOffset === 0 && !fn.functionName);
           if (top && !lengths.has(script.url)) lengths.set(script.url, top.ranges[0]!.endOffset);
@@ -100,6 +115,7 @@ async function start(dir: string, list: string) {
           return { url: href(script.url), functions, length, ...(await sourceOf(script, length)) };
         }),
     );
+    return [...scripts, ...unmapped];
   };
   const socket = join(dir, `${process.pid}.sock`);
   const server = createServer((connection) => {
