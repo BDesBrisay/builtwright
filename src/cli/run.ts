@@ -132,13 +132,17 @@ export async function run(project: Project, options: RunOptions): Promise<number
   // The first run in a project, or the first since the config changed, loads the config first.
   const stale = configChanged(project);
   const last = stale ? undefined : readSettings(project);
-  const before = last ?? (process.env.CI ? undefined : loadFlows(project).settings);
+  let before = last ?? (process.env.CI ? undefined : loadFlows(project).settings);
   // The settings may read the same as before; mark them as read since the config changed.
   if (stale && before) {
     const now = new Date();
     utimesSync(join(project.work, SETTINGS_FILE), now, now);
   }
   const external = options.baseUrl || process.env[BASE_URL_ENV];
+  // What the last run saved can be another config's (`-c`), or an older version's with a
+  // `--base-url` in it: before saying nothing answers, read this config again.
+  if (last && !last.startsApp && !external && !process.env.CI && !(await isUp(last.baseURL)))
+    before = loadFlows(project).settings;
   if (before && !before.startsApp && !external && !(await isUp(before.baseURL))) {
     throw new UserError(
       `Nothing answers at ${before.baseURL}, and the config doesn't start the app. Start it first; PRODUCT.md says how.`,
