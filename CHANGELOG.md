@@ -2,6 +2,8 @@
 
 ## 0.3.0
 
+- **Local verification by default.** `init` tells agents to run the full suite locally before merging a PR. Use `init --ci` to add GitHub Actions. Existing workflows stay in place.
+
 - **A `check` waits for the page's animations to end.** A check that measured something sliding in (`boundingBox()` right after a click) read wherever it happened to be, so it passed or failed by timing, and `prove` could say a check passed without the change when it didn't. Each `check` now waits up to 2s for running animations and transitions that end (not spinners) before it runs.
 - **Screenshot baselines live with the flows.** `expect(locator).toHaveScreenshot()` now saves to `flows/__screenshots__/`, not the gitignored `.builtwright/`, so baselines get committed, CI compares against them, and `prove` can show that a canvas, chart or color looks different without the change. Before, `prove` counted a missing baseline as proof, even for a picture of something the change didn't touch. Baselines saved by 0.2.0 aren't moved: re-create them with `npx builtwright run <flow> -- --update-snapshots`.
 - **`prove.build`.** `prove: { build: "npm run build" }` in the config builds the old version before `prove` runs its flows there, for apps that need building. When the old version can't run, `prove` now prints why and suggests it.

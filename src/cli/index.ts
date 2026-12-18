@@ -20,7 +20,8 @@ const USAGE = `builtwright: end-to-end flows and a living product spec, for ever
 
 Usage: npx builtwright <command>
 
-  init                     Set up flows, PRODUCT.md, agent instructions, hooks and CI
+  init                     Set up flows, PRODUCT.md, agent instructions and local hooks
+      [--ci]               Add a GitHub Actions workflow (off by default)
       [--no-install] [--no-ci] [--hooks cursor,claude|none] [--force]
   run [flow...]            Run flows and everything under them. With none named, runs
                            the tests the changes since the last run affect (in CI: all)
@@ -115,7 +116,7 @@ async function main(argv: string[]): Promise<number> {
     }
     await init(process.cwd(), {
       install: !values["no-install"],
-      ci: !values["no-ci"],
+      ci: values.ci && !values["no-ci"],
       hooks: hooks as Hook[] | undefined,
       force: values.force,
     });
