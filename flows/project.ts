@@ -33,9 +33,24 @@ export function createProject(page: Page) {
   }
   symlinkSync(repo, join(dir, "node_modules/builtwright"));
 
+  /**
+   * Commands still running. When a check times out, the test ends without them: each runs in a
+   * process group of its own, stopped with the test, so a nested `run` and the app it started
+   * don't keep running (and holding their ports) after the folder is gone.
+   */
+  const running = new Set<number>();
+  page.once("close", () => {
+    for (const pid of running) {
+      try {
+        process.kill(-pid, "SIGTERM");
+      } catch {}
+    }
+  });
   const sh = (command: string, args: string[]) =>
     new Promise<{ status: number | null; out: string }>((resolve, reject) => {
-      const child = spawn(command, args, { cwd: dir, env });
+      const child = spawn(command, args, { cwd: dir, env, detached: process.platform !== "win32" });
+      if (child.pid) running.add(child.pid);
+      child.once("exit", () => child.pid && running.delete(child.pid));
       let out = "";
       child.stdout.on("data", (chunk) => {
         out += chunk;
