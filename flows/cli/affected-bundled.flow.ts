@@ -18,11 +18,20 @@ writeFileSync("server.built.mjs", "// Built by the bundler.\\n// Don't edit.\\n"
 writeFileSync("server.built.mjs.map", JSON.stringify({ version: 3, sections: [{ offset: { line: 2, column: 0 }, map }] }));
 `;
 
+/** The same server bundle with no source map, as production server builds often are. */
+const BUILD_NO_MAP = `import { execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
+
+rmSync("server.built.mjs.map", { force: true });
+execFileSync(${JSON.stringify(rolldown)}, ["app.mjs", "--platform", "node", "--format", "esm", "--file", "server.built.mjs"]);
+`;
+
 export default defineFlow<{ project: Project }>({
   title: "Run only the affected tests of a bundled server",
   description:
     "When a framework such as Next, SvelteKit or React Router runs the server code from a bundle it built (Next's `.next/` chunks) or from modules its dev server compiled, `run` reads their source maps to see which project lines each test's requests ran, so a server change runs only the tests it affects.",
   slow: true,
+  timeout: 240_000,
   run: async ({ check, parent: { project } }) => {
     const build = async () => {
       const { status, out } = await project.exec(process.execPath, "build.mjs");
@@ -88,6 +97,23 @@ export default defineFlow<{ project: Project }>({
         const { out } = await project.builtwright("run");
         expect(out).toContain("Running every test: mail.mjs changed, and no test loads it in the browser");
         expect(out).not.toContain("built scripts with no source map");
+      },
+      { shot: false },
+    );
+    await check(
+      "a server change in a bundle with no source map runs every test and names the bundle",
+      async () => {
+        // A flow renamed on the way leaves its old name's record behind, which mustn't decide the run.
+        project.write("build.mjs", BUILD_NO_MAP);
+        await project.exec("mv", "flows/todos/add/clear.flow.ts", "flows/todos/add/clear-done.flow.ts");
+        await build();
+        const baseline = await project.builtwright("run", "--all");
+        expect(baseline.status, baseline.out).toBe(0);
+        project.edit("app.mjs", "Stay on top of it.", "Stay on top of it all.");
+        await build();
+        const { out } = await project.builtwright("run");
+        expect(out).toContain("Running every test: app.mjs changed, and no test's requests run it");
+        expect(out).toContain("The server runs built code with no source map (server.built.mjs)");
       },
       { shot: false },
     );

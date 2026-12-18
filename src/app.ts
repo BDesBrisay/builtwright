@@ -110,6 +110,8 @@ export type ServerScript = {
   /** With `source`: the sha1 of the file on disk when Node ran it. */
   disk?: string;
   functions: { ranges: { startOffset: number; endOffset: number; count: number }[] }[];
+  /** Built code with no source map that ran (functions left out): `run` can't tell what it came from. */
+  unmapped?: true;
 };
 
 const HOOK = new URL("./server-hook.js", import.meta.url).href;

@@ -680,6 +680,10 @@ export async function startRecording(
     // or what the source map of the code Node ran says (TypeScript through a loader such as tsx).
     const realRoot = serverScripts.length ? realpathSync(list.root) : list.root;
     for (const script of serverScripts) {
+      if (script.unmapped) {
+        built.add(script.url);
+        continue;
+      }
       const file = relative(realRoot, fileURLToPath(script.url)).split(sep).join("/");
       if (!list.files.includes(file)) {
         // Built from project files, like Next's server chunks: its source map says which.

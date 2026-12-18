@@ -118,6 +118,7 @@ _Starts from `cli`. Slow._
 - a change to a server line runs only the tests whose requests ran it
 - a change to a server line no test ran runs no test
 - a change to app code nothing runs doesn't blame the framework's own scripts
+- a server change in a bundle with no source map runs every test and names the bundle
 
 ### `cli/affected-ts`: Run only the affected tests of a TypeScript server
 
