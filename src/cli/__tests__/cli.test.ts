@@ -234,6 +234,34 @@ describe("detect", () => {
     const fixed = detect(app({ devDependencies: { vite: "7" }, scripts: { dev: "vite --port 4000" } }));
     expect(fixed.onPort).toBeUndefined();
   });
+
+  it("finds a production server where it listens, not on the dev server's port", () => {
+    const kit = detect(app({ devDependencies: { "@sveltejs/kit": "2" }, scripts: { start: "node build" } }));
+    expect(kit).toMatchObject({
+      framework: "SvelteKit",
+      command: "npm run start",
+      url: "http://localhost:3000",
+    });
+    // It reads PORT, and `node build` takes no --port.
+    expect(kit.onPort?.(3001)).toEqual({ command: "npm run start", url: "http://localhost:3001" });
+    const rr = detect(
+      app({
+        dependencies: { "@react-router/serve": "7" },
+        devDependencies: { "@react-router/dev": "7" },
+        scripts: { start: "react-router-serve ./build/server/index.js" },
+      }),
+    );
+    expect(rr).toMatchObject({ framework: "React Router", url: "http://localhost:3000" });
+    expect(rr.onPort?.(3001)?.command).toBe("npm run start");
+    const preview = detect(app({ devDependencies: { vite: "7" }, scripts: { serve: "vite preview" } }));
+    expect(preview.url).toBe("http://localhost:4173");
+    expect(preview.onPort?.(4174)?.command).toBe("npm run serve -- --port 4174");
+    // A dev script still wins over start.
+    const dev = detect(
+      app({ devDependencies: { "@sveltejs/kit": "2" }, scripts: { dev: "vite dev", start: "node build" } }),
+    );
+    expect(dev).toMatchObject({ command: "npm run dev", url: "http://localhost:5173" });
+  });
 });
 
 describe("changedChecks", () => {

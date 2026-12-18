@@ -55,7 +55,7 @@ export default defineFlow<{ project: Project }>({
         port = /so this app gets http:\/\/localhost:(\d+)/.exec(out)![1]!;
         expect(Number(port)).toBeGreaterThan(4321);
         expect(project.read("web/builtwright.config.ts")).toContain(
-          `app: { command: "npm run dev -- --port ${port}", url: "http://localhost:${port}", env: { PORT: "${port}" } }`,
+          `app: { command: "npm run dev", url: "http://localhost:${port}", env: { PORT: "${port}" } }`,
         );
       },
       { shot: false },

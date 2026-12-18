@@ -63,6 +63,7 @@ cli  Use BuiltWright in a project
 ├─ init-ci  Choose where BuiltWright runs
 ├─ init-flat  Set up a small app with its code at the top
 ├─ init-port  Set up next to another project's app
+├─ init-start  Set up an app that runs its production build
 ├─ linked-folder  Work in a checkout with a link to a folder
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
@@ -188,6 +189,15 @@ _Starts from `cli`._
 
 - init says the port is taken and gives the app the next free one
 - the starter flow runs against this app, not the other one
+
+### `cli/init-start`: Set up an app that runs its production build
+
+When the app's only script serves its production build, such as SvelteKit's `node build` or `react-router-serve`, `init` points the flows at the port that server listens on, not the framework's dev server port.
+
+_Starts from `cli`. Slow._
+
+- init starts node build where it listens: on 3000, or on PORT when 3000 is taken
+- the starter flow passes against the production server
 
 ### `cli/linked-folder`: Work in a checkout with a link to a folder
 
