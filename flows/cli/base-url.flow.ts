@@ -56,5 +56,22 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "a plain run starts the app even when the last run saved another config's URL",
+      async () => {
+        // As 0.2.0 left it after a --base-url run, or a run with `-c` and a config that starts nothing.
+        const file = ".builtwright/settings.json";
+        const saved = JSON.parse(project.read(file));
+        project.write(
+          file,
+          JSON.stringify({ ...saved, baseURL: `http://localhost:${port}`, startsApp: false }),
+        );
+        const { status, out } = await project.builtwright("run", "todos", "--subject", "work");
+        expect(out).not.toContain("Nothing answers");
+        expect(out).toMatch(/\d+ passed/);
+        expect(status).toBe(0);
+      },
+      { shot: false },
+    );
   },
 });
