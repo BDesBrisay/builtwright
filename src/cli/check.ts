@@ -6,7 +6,7 @@ import type { FlowMeta } from "../meta.js";
 import { behaviorChanges, extractSpec, parseSpec, renderSpec, sameSpec, upsertSpec } from "../spec.js";
 import { type Changes, changesSince, fingerprint, showAt } from "./git.js";
 import { matchesAny } from "./glob.js";
-import { loadFlows, type Project, UserError } from "./project.js";
+import { loadFlows, type Project, readSettings, UserError } from "./project.js";
 import { flowTypeErrors } from "./typecheck.js";
 
 export const LAST_RUN_FILE = "last-run.json";
@@ -59,6 +59,19 @@ export function unverified(
   if (last.fingerprint !== scope.fingerprint) return "The code changed after the last flow run.";
   const missing = changedFlows.filter((id) => !last.flows.includes(id));
   return missing.length ? `The last flow run didn't include ${list(missing)}.` : undefined;
+}
+
+/**
+ * What `report` says when the app or flow files changed after the run it prints, so evidence from
+ * before a change isn't passed off as proof of it. Undefined when the run still matches the code.
+ */
+export function staleEvidence(project: Project): string | undefined {
+  const settings = readSettings(project);
+  const file = join(project.work, LAST_RUN_FILE);
+  if (!settings || !existsSync(file)) return undefined;
+  const last = JSON.parse(readFileSync(file, "utf8")) as LastRun;
+  if (last.fingerprint === scopeOf(settings, changesSince(project.root)).fingerprint) return undefined;
+  return "The code changed after this run, so this evidence may not cover it. Run `npx builtwright run` again first.";
 }
 
 /** Sibling flows that do and assert exactly the same thing, under different names. */

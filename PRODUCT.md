@@ -70,6 +70,7 @@ cli  Use BuiltWright in a project
 ├─ prove-build  Prove a change to an app that needs building
 ├─ prove-looks  Prove a change to how something looks
 ├─ quick  Run the quick flows
+├─ report  Report the last run's evidence
 ├─ reused-app  Reuse an app that's already running
 ├─ settle  Check where things come to rest
 ├─ stats  See how BuiltWright is doing
@@ -255,6 +256,15 @@ _Starts from `cli`._
 
 - a quick run skips the slow flow and says so
 - a full run includes it
+
+### `cli/report`: Report the last run's evidence
+
+`report` prints the last run as markdown for a PR, and says so when the code changed after that run.
+
+_Starts from `cli`._
+
+- right after a run, the evidence stands on its own
+- after an app change, it says the evidence is older than the code
 
 ### `cli/reused-app`: Reuse an app that's already running
 
