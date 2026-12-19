@@ -89,11 +89,13 @@ export function renderMarkdown(
     imageBase = "",
     behavior,
     brief = false,
-  }: { imageBase?: string; behavior?: string; brief?: boolean } = {},
+    stale,
+  }: { imageBase?: string; behavior?: string; brief?: boolean; stale?: string } = {},
 ): string {
   const s = summaryOf(report);
   const icon = s.failed || report.setupFailures.length || report.status !== "passed" ? "❌" : "✅";
   const lines = ["## Flow evidence", "", `${icon} ${summaryLine(report)}`, ""];
+  if (stale) lines.push(`⚠️ ${stale}`, "");
   if (behavior?.trim()) lines.push(behavior.trim(), "");
   if (report.status !== "passed" && !s.failed) lines.push(`Run status: \`${report.status}\``, "");
   for (const failure of report.setupFailures) {

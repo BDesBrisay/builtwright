@@ -7,7 +7,7 @@ import { type Attrs, errorSummary, projectAttrs, startUsage, usage, writeSpans }
 import { renderMarkdown } from "../report/markdown.js";
 import { behaviorNear, REPORT_JSON } from "../report/reporter.js";
 import type { FlowReport } from "../report/types.js";
-import { check } from "./check.js";
+import { check, staleEvidence } from "./check.js";
 import { log, status } from "./handoff.js";
 import { runHook } from "./hooks.js";
 import { type Hook, init } from "./init.js";
@@ -193,6 +193,7 @@ async function main(argv: string[]): Promise<number> {
         imageBase: values["image-base"],
         behavior: behaviorNear(dir),
         brief: values.summary,
+        stale: staleEvidence(project),
       }),
     );
     return 0;
