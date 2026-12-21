@@ -83,7 +83,7 @@ function rightNow(project: Project): string[] {
       ? Number(git(project.root, ["rev-list", "--count", `${changes.base.sha}..HEAD`]))
       : 0;
     lines.push(
-      `- On \`${branch}\`${changes.base ? `, ${ahead} commit${ahead === 1 ? "" : "s"} ahead of \`${changes.base.ref}\`` : ""}.`,
+      `- On \`${branch}\`${changes.base && changes.base.ref !== branch ? `, ${ahead} commit${ahead === 1 ? "" : "s"} ahead of \`${changes.base.ref}\`` : ""}.`,
     );
     lines.push(
       dirty.length

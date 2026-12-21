@@ -68,5 +68,15 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "on the branch it compares against, `status` just names the branch",
+      async () => {
+        await project.git("checkout", "-q", "main");
+        const { out } = await project.builtwright("status");
+        expect(out).toContain("- On `main`.");
+        expect(out).not.toContain("ahead of `main`");
+      },
+      { shot: false },
+    );
   },
 });
