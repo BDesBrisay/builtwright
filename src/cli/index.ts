@@ -179,7 +179,11 @@ async function main(argv: string[]): Promise<number> {
       console.error(`\n${result.problems.map((problem) => `✗ ${problem}`).join("\n\n")}`);
       return 1;
     }
-    console.log(`\n✓ builtwright check passed. Verify with \`${result.runCommand}\`.`);
+    console.log(
+      result.covered
+        ? "\n✓ builtwright check passed, and the last flow run covers this change."
+        : `\n✓ builtwright check passed. Verify with \`${result.runCommand}\`.`,
+    );
     return 0;
   }
 

@@ -33,6 +33,7 @@
 - `log "<title>"` with several sentences takes the first as the title and the rest as the entry's note.
 - `report` warns when the code changed after the run it shows, so an old passing table can't stand in for a newer change.
 - `status` on the branch it compares against says "On `main`." instead of "On `main`, 0 commits ahead of `main`".
+- `check` right after a passing run that covers the change says so ("the last flow run covers this change"), instead of asking for the run that just happened.
 
 ## 0.2.0
 

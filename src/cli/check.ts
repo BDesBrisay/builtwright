@@ -95,6 +95,8 @@ export type CheckResult = {
   base?: string;
   /** A `builtwright run` that would verify this change. */
   runCommand: string;
+  /** The last flow run passed and covers the app and flow changes since the base. */
+  covered?: boolean;
 };
 
 const list = (files: readonly string[], max = 4) =>
@@ -226,9 +228,10 @@ export function check(
     );
   } else rmSync(behaviorFile, { force: true });
 
-  if (requireRun && (scope.appFiles.length || scope.flowFiles.length)) {
+  if (scope.appFiles.length || scope.flowFiles.length) {
     const why = unverified(project, scope, changedFlows);
-    if (why) {
+    result.covered = !why;
+    if (why && requireRun) {
       result.problems.push(
         `${why} Run \`${result.runCommand}\` and fix what fails. Don't weaken a check to make it pass.`,
       );
