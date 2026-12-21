@@ -162,6 +162,7 @@ _Starts from `cli`._
 - an entry that still has its TODO fails too, and a filled-in one passes
 - a `log` of several sentences is a title and its note
 - `status` tells the next agent the plan, the latest work and what isn't verified
+- on the branch it compares against, `status` just names the branch
 
 ### `cli/init-ci`: Choose where BuiltWright runs
 

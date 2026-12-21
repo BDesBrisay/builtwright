@@ -31,6 +31,8 @@
 - **`init` counts code at the top of the folder.** A small app with `server.js` and `app.js` next to its `package.json` used to get `coverage.include` of only `index.html`, so `check` let changes to them through without a flow. `init` now lists the source files at the top too, leaving out tool configs like `vite.config.js`.
 - `init` adds `node_modules/` to `.gitignore` when nothing ignores it yet, so the first `git add -A` in a new project doesn't commit its packages.
 - `log "<title>"` with several sentences takes the first as the title and the rest as the entry's note.
+- `report` warns when the code changed after the run it shows, so an old passing table can't stand in for a newer change.
+- `status` on the branch it compares against says "On `main`." instead of "On `main`, 0 commits ahead of `main`".
 
 ## 0.2.0
 
