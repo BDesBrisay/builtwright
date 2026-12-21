@@ -34,6 +34,7 @@
 - `report` warns when the code changed after the run it shows, so an old passing table can't stand in for a newer change.
 - `status` on the branch it compares against says "On `main`." instead of "On `main`, 0 commits ahead of `main`".
 - `check` right after a passing run that covers the change says so ("the last flow run covers this change"), instead of asking for the run that just happened.
+- `init` writes its starter flow into the Behavior section of `PRODUCT.md`. It used to say "No flows yet.", so `check --ci` failed on a commit made right after `init`, and the first change's behavior diff listed the starter flow as new.
 
 ## 0.2.0
 

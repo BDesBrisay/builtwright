@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { isUp, nextFreePort, serverAt } from "../app.js";
 import { WORK_DIR } from "../config.js";
 import { toPosix } from "../discover.js";
+import { checksIn, type FlowMeta } from "../meta.js";
 import { renderSpec, upsertSpec } from "../spec.js";
 import { WORKLOG_DIR } from "./check.js";
 import { detect, installCommand } from "./detect.js";
@@ -24,6 +25,33 @@ function template(name: string, vars: Record<string, string>): string {
     if (!(key in vars)) throw new Error(`Template ${name} uses {{${key}}}, which has no value`);
     return vars[key]!;
   });
+}
+
+/**
+ * What `check` will say the starter flow proves, read from its source, so PRODUCT.md lists it from
+ * the start: `check --ci` passes on a commit made right after `init`, and the first change's
+ * behavior diff doesn't list the starter as new.
+ */
+export function starterMeta(source: string): FlowMeta {
+  const field = (name: string) => {
+    const literal = new RegExp(String.raw`\b${name}:\s*("(?:[^"\\\n]|\\.)*")`).exec(source)?.[1];
+    return literal ? (JSON.parse(literal) as string) : undefined;
+  };
+  const { names, dynamic } = checksIn(source);
+  return {
+    id: "home",
+    file: `${FLOWS_DIR}/home.flow.ts`,
+    title: field("title") ?? "home",
+    description: field("description"),
+    tags: [],
+    writes: false,
+    slow: false,
+    subjects: [],
+    checks: names,
+    dynamicChecks: dynamic,
+    body: "",
+    covers: [],
+  };
 }
 
 /** Replaces the marked block in a file, or appends it. */
@@ -128,7 +156,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
   const flowsDir = join(root, FLOWS_DIR);
   const fresh = !existsSync(flowsDir);
-  if (fresh) write(join(flowsDir, "home.flow.ts"), template("home.flow.ts", {}));
+  const starter = template("home.flow.ts", {});
+  if (fresh) write(join(flowsDir, "home.flow.ts"), starter);
   write(join(flowsDir, "AGENTS.md"), template("flows-AGENTS.md", { flowsDir: FLOWS_DIR }));
 
   const productPath = join(root, "PRODUCT.md");
@@ -140,7 +169,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
         command,
         url,
       });
-  const withSpec = upsertSpec(product, renderSpec([]));
+  const withSpec = upsertSpec(product, renderSpec(fresh ? [starterMeta(starter)] : []));
   if (!existsSync(productPath) || !product.includes("builtwright:behavior")) {
     write(productPath, withSpec, { overwrite: true });
   }

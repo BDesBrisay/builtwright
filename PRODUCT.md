@@ -61,6 +61,7 @@ cli  Use BuiltWright in a project
 ├─ check-covered  Check a change the last run already covers
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
+├─ init-behavior  Commit straight after setting up
 ├─ init-ci  Choose where BuiltWright runs
 ├─ init-flat  Set up a small app with its code at the top
 ├─ init-port  Set up next to another project's app
@@ -173,6 +174,15 @@ _Starts from `cli`._
 - a `log` of several sentences is a title and its note
 - `status` tells the next agent the plan, the latest work and what isn't verified
 - on the branch it compares against, `status` just names the branch
+
+### `cli/init-behavior`: Commit straight after setting up
+
+`init` writes the starter flow into the Behavior section of PRODUCT.md, so a commit made right after it passes `check --ci`, and the first change's behavior diff doesn't list the starter flow as new.
+
+_Starts from `cli`._
+
+- PRODUCT.md lists the starter flow and its check
+- check --ci finds PRODUCT.md up to date
 
 ### `cli/init-ci`: Choose where BuiltWright runs
 
