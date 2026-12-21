@@ -58,6 +58,7 @@ cli  Use BuiltWright in a project
 ├─ affected-bundled  Run only the affected tests of a bundled server
 ├─ affected-ts  Run only the affected tests of a TypeScript server
 ├─ base-url  Check a deployed copy of the app
+├─ check-covered  Check a change the last run already covers
 ├─ checkpoint  Start children from a checkpoint
 ├─ handoff  Hand the project to another agent
 ├─ init-ci  Choose where BuiltWright runs
@@ -143,6 +144,15 @@ _Starts from `cli`._
 - with nothing changed locally, it still runs every flow against the deployed URL, minus those that write
 - once the deployed copy is gone, a plain run starts the local app again
 - a plain run starts the app even when the last run saved another config's URL
+
+### `cli/check-covered`: Check a change the last run already covers
+
+`check` says when the last flow run already covers the change, instead of asking for a run that just happened.
+
+_Starts from `cli`._
+
+- right after a passing run of the changed flow, `check` says it's covered
+- after another app change, it asks for a run again
 
 ### `cli/checkpoint`: Start children from a checkpoint
 
