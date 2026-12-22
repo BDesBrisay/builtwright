@@ -1,5 +1,5 @@
 // The todo list's behavior, loaded as its own file so runs can record which lines each test runs.
-const key = "todos:" + list;
+const key = `todos:${list}`;
 const load = () => JSON.parse(localStorage.getItem(key) || "[]");
 const save = (items) => {
   localStorage.setItem(key, JSON.stringify(items));
@@ -12,8 +12,7 @@ function render() {
   items.forEach((item, i) => {
     const li = document.createElement("li");
     li.className = item.done ? "done" : "";
-    li.innerHTML =
-      '<label><input type="checkbox"' + (item.done ? " checked" : "") + "> <span></span></label>";
+    li.innerHTML = `<label><input type="checkbox"${item.done ? " checked" : ""}> <span></span></label>`;
     li.querySelector("span").textContent = item.text;
     li.querySelector("input").onchange = () => {
       items[i].done = !items[i].done;

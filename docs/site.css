@@ -292,11 +292,11 @@ h1 em {
   list-style: none;
   font-size: 0.84rem;
 }
-.log li {
+ol.log > li {
   padding: 0.18rem 0.4rem;
   border-radius: 4px;
 }
-.log li.is-new {
+ol.log > li.is-new {
   background: #eeebf9;
   font-weight: 650;
 }
@@ -306,9 +306,10 @@ h1 em {
   color: #6b5d95;
   font-size: 0.78rem;
 }
-.loop {
-  margin-top: 0.5rem !important;
-  color: var(--ink) !important;
+/* Beats `.start p`, which sets the other paragraphs in the steps. */
+.start .loop {
+  margin-top: 0.5rem;
+  color: var(--ink);
 }
 .loop code {
   padding: 0.15rem 0.4rem;
@@ -392,7 +393,7 @@ h1 em {
   padding: 0;
   list-style: none;
 }
-.start li {
+ol.start > li {
   padding: 1rem 1.1rem 1.1rem;
   border: 1px solid #ded9e9;
   border-radius: 10px;
