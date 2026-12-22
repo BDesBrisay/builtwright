@@ -1,0 +1,5 @@
+# init run again lists the flows already there
+
+_2026-12-22 03:22 UTC on `studio`_
+
+When `init` ran in a project that already had flows but no PRODUCT.md (deleted, or set up before PRODUCT.md existed), it wrote a Behavior section saying 'No flows yet.', so the next commit failed `check --ci` ('The Behavior section of PRODUCT.md is out of date'). It also wrote the port `init` would pick today into 'Run it locally' and its first line, not the one the config starts the app on: in a re-init of an Express app whose config said :3001, PRODUCT.md said :3000, where another project's app was running. Now, after installing, `init` loads the existing flows through Playwright (as `check` does) and writes them into the Behavior section; if they don't load it says to run `check` once they do. The command and URL come from the existing config when it has a fixed `app.url` (`configuredApp`, with a unit test). New flow cli/init-again; prove fails on the old code. Found by setting up a fresh Express app as a new user and re-running init. Its closing line no longer says 'what you wrote in PRODUCT.md is untouched' when it just created PRODUCT.md. Left: nothing known.

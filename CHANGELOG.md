@@ -35,6 +35,7 @@
 - `status` on the branch it compares against says "On `main`." instead of "On `main`, 0 commits ahead of `main`".
 - `check` right after a passing run that covers the change says so ("the last flow run covers this change"), instead of asking for the run that just happened.
 - `init` writes its starter flow into the Behavior section of `PRODUCT.md`. It used to say "No flows yet.", so `check --ci` failed on a commit made right after `init`, and the first change's behavior diff listed the starter flow as new.
+- `init` run again in a project that already has flows, but no `PRODUCT.md`, now lists those flows in the new `PRODUCT.md`, and says the app runs where the config starts it. It used to write "No flows yet." (so `check --ci` failed on the next commit) and the port `init` would pick today, which could differ from the config's.
 
 ## 0.2.0
 

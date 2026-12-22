@@ -8,7 +8,7 @@ import { copies, runCommandFor, scopeOf } from "../check.js";
 import { detect } from "../detect.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { entryFor, splitTitle } from "../handoff.js";
-import { upsertBlock, withHook } from "../init.js";
+import { configuredApp, upsertBlock, withHook } from "../init.js";
 import { changedChecks, checksIn } from "../prove.js";
 
 describe("scopeOf", () => {
@@ -281,5 +281,18 @@ describe("changedChecks", () => {
     const checks = checksIn(flow(a, b, "    return { done: true };"));
     expect([...checks.keys()]).toEqual(["the list shows", 'the counter "counts"']);
     expect(checks.get('the counter "counts"')).toMatch(/\{ shot: false \}\)$/);
+  });
+});
+
+describe("configuredApp", () => {
+  it("reads the command and URL an existing config starts the app with", () => {
+    const config = `export default defineConfig({
+  // How agents and CI start the app. A server already running at \`url\` is reused.
+  app: { command: "npm run dev", url: "http://localhost:3001", env: { PORT: "3001" } },
+});`;
+    expect(configuredApp(config)).toEqual({ command: "npm run dev", url: "http://localhost:3001" });
+  });
+  it("leaves a per-worker {port} URL alone", () => {
+    expect(configuredApp(`app: { command: "node app.mjs", url: "http://localhost:{port}" }`)).toBeUndefined();
   });
 });

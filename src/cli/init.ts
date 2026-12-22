@@ -11,7 +11,7 @@ import { WORKLOG_DIR } from "./check.js";
 import { detect, installCommand } from "./detect.js";
 import { git } from "./git.js";
 import { entryFor, ROADMAP_FILE } from "./handoff.js";
-import { CONFIG_NAMES, UserError } from "./project.js";
+import { CONFIG_NAMES, findProject, loadFlows, UserError } from "./project.js";
 
 const TEMPLATES = fileURLToPath(new URL("../../templates/", import.meta.url));
 const BLOCK_START = "<!-- builtwright:start -->";
@@ -52,6 +52,18 @@ export function starterMeta(source: string): FlowMeta {
     body: "",
     covers: [],
   };
+}
+
+/**
+ * The command and URL an existing config starts the app with, so a second `init` describes the app
+ * the flows run against, not the one it would pick today (whose port may since have been taken).
+ */
+export function configuredApp(config: string): { command: string; url: string } | undefined {
+  const field = (name: string) =>
+    new RegExp(String.raw`\b${name}:\s*["'\x60]([^"'\x60\n]+)["'\x60]`).exec(config)?.[1];
+  const command = field("command");
+  const url = field("url");
+  return command && url && !url.includes("{") ? { command, url } : undefined;
 }
 
 /** Replaces the marked block in a file, or appends it. */
@@ -131,13 +143,15 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     written.push(toPosix(relative(root, path)) || path);
   };
 
-  const newConfig = !CONFIG_NAMES.some((name) => existsSync(join(root, name)));
+  const configPath = CONFIG_NAMES.map((name) => join(root, name)).find((path) => existsSync(path));
+  const newConfig = !configPath;
   // Another project's app on the usual port would answer for this one, and its flows would pass.
   const taken =
     newConfig && found.onPort && (await isUp(found.url)) ? foreignServer(found.url, root) : undefined;
   const port = taken ? await nextFreePort(Number(new URL(found.url).port) + 1) : undefined;
   const app = taken && port && found.onPort ? found.onPort(port) : undefined;
-  const { command, url } = app ?? found;
+  const { command, url } =
+    app ?? (configPath ? configuredApp(readFileSync(configPath, "utf8")) : undefined) ?? found;
 
   console.log(
     `Setting up builtwright for ${found.framework ?? "your app"} (${found.packageManager}, ${command} at ${url})\n`,
@@ -161,7 +175,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   write(join(flowsDir, "AGENTS.md"), template("flows-AGENTS.md", { flowsDir: FLOWS_DIR }));
 
   const productPath = join(root, "PRODUCT.md");
-  const product = existsSync(productPath)
+  const productExisted = existsSync(productPath);
+  const product = productExisted
     ? readFileSync(productPath, "utf8")
     : template("PRODUCT.md", {
         name: found.name,
@@ -170,6 +185,8 @@ export async function init(root: string, options: InitOptions): Promise<void> {
         url,
       });
   const withSpec = upsertSpec(product, renderSpec(fresh ? [starterMeta(starter)] : []));
+  // Flows that are already here are listed once Playwright can load them, after the install below.
+  const listFlows = !fresh && (!existsSync(productPath) || !product.includes("builtwright:behavior"));
   if (!existsSync(productPath) || !product.includes("builtwright:behavior")) {
     write(productPath, withSpec, { overwrite: true });
   }
@@ -302,9 +319,21 @@ export async function init(root: string, options: InitOptions): Promise<void> {
     );
   }
 
+  if (listFlows) {
+    try {
+      const { flows } = loadFlows(findProject(root));
+      writeFileSync(productPath, upsertSpec(readFileSync(productPath, "utf8"), renderSpec(flows)));
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      console.log(
+        "\n! Couldn't load your flows to list them in PRODUCT.md. Run `npx builtwright check` once they load.",
+      );
+    }
+  }
+
   if (!fresh) {
     console.log(
-      `\n${written.length ? "Updated" : "Already up to date"}. Your flows and what you wrote in PRODUCT.md are untouched.`,
+      `\n${written.length ? "Updated" : "Already up to date"}. Your flows${productExisted ? " and what you wrote in PRODUCT.md" : ""} are untouched.`,
     );
     return;
   }
