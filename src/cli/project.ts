@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { type ResolvedSettings, SETTINGS_FILE, WORK_DIR } from "../config.js";
@@ -41,18 +41,52 @@ export function findProject(cwd: string, explicit?: string): Project {
   } catch {
     throw new UserError("Can't find @playwright/test. Install it: npm install -D @playwright/test");
   }
+  let checked = false;
   return {
     root,
     configFile,
     work: join(root, WORK_DIR),
-    playwright: (args, env = {}, quiet = false) =>
-      spawnSync(process.execPath, [cli, "test", "-c", configFile, ...args], {
+    playwright: (args, env = {}, quiet = false) => {
+      if (!checked) onePlaywright(cli);
+      checked = true;
+      return spawnSync(process.execPath, [cli, "test", "-c", configFile, ...args], {
         cwd: root,
         stdio: quiet ? "pipe" : "inherit",
         encoding: "utf8",
         env: { ...colorEnv(), ...env },
-      }),
+      });
+    },
   };
+}
+
+/**
+ * The flows run in the project's Playwright, and builtwright's own code imports Playwright too.
+ * When the two resolve to different copies (builtwright linked or installed from a folder),
+ * Playwright refuses to run with an error that doesn't say why, so say it here.
+ */
+function onePlaywright(cli: string) {
+  const find = (from: string) => {
+    try {
+      const pkg = realpathSync(createRequire(from).resolve("playwright/package.json"));
+      return { dir: dirname(pkg), version: JSON.parse(readFileSync(pkg, "utf8")).version as string };
+    } catch {
+      return undefined;
+    }
+  };
+  const project = find(cli);
+  const own = find(import.meta.url);
+  if (!project || !own || project.dir === own.dir) return;
+  const where = (dir: string) => (shown(dir).startsWith("..") ? dir : shown(dir));
+  throw new UserError(
+    [
+      "Two copies of Playwright are loaded, and Playwright can't run tests across two copies:",
+      `  this project's: ${where(project.dir)} (${project.version})`,
+      `  builtwright's:  ${where(own.dir)} (${own.version})`,
+      "",
+      "This happens when builtwright is linked or installed from a folder (`npm link`, a `file:` dependency).",
+      "Install it from npm instead: npm install -D builtwright",
+    ].join("\n"),
+  );
 }
 
 /** What the config resolved to the last time it loaded. */

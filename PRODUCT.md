@@ -77,6 +77,7 @@ cli  Use BuiltWright in a project
 ├─ reused-app  Reuse an app that's already running
 ├─ settle  Check where things come to rest
 ├─ stats  See how BuiltWright is doing
+├─ two-playwrights  Run with builtwright installed from a folder
 ├─ weak-checks  Find checks that don't prove what they claim
 └─ wrong-port  Start an app that listens somewhere else
 site  Open the website
@@ -327,6 +328,14 @@ _Starts from `cli`._
 - an error that leads into more keeps the reason
 - two checkouts with the same name show apart, by their folders
 - after `stats off` nothing more is recorded
+
+### `cli/two-playwrights`: Run with builtwright installed from a folder
+
+When the project and builtwright load different copies of Playwright, as after `npm link` or a `file:` install, `run` says so and how to fix it, instead of Playwright's bare error.
+
+_Starts from `cli`._
+
+- `run` names both copies and says to install builtwright from npm
 
 ### `cli/weak-checks`: Find checks that don't prove what they claim
 
