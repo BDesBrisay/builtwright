@@ -6,8 +6,26 @@ import { toPosix } from "../discover.js";
 import { UserError } from "./project.js";
 
 export function git(cwd: string, args: string[], input?: string): string | undefined {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, input });
+  // Without quotePath=false, git writes `café.ts` as "caf\303\251.ts", which matches no file.
+  const all = ["-c", "core.quotePath=false", ...args];
+  const result = spawnSync("git", all, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, input });
   return result.status === 0 ? result.stdout : undefined;
+}
+
+/**
+ * Git's blob id for each file, given relative to `root`. Git reads `--stdin-paths` from the top of
+ * the repo wherever it's called, so it's called there: an app in a subfolder has files too. One path
+ * it can't read fails them all, so folders, links to them and deleted files are left out. With
+ * `write`, the contents are kept in git's object store too.
+ */
+export function hashFiles(root: string, files: readonly string[], write = false): Record<string, string> {
+  const present = files.filter((file) => statSync(join(root, file), { throwIfNoEntry: false })?.isFile());
+  if (!present.length) return {};
+  const prefix = git(root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
+  const top = git(root, ["rev-parse", "--show-toplevel"])?.trim() ?? root;
+  const paths = present.map((file) => `${prefix}${file}`).join("\n");
+  const ids = lines(git(top, ["hash-object", ...(write ? ["-w"] : []), "--stdin-paths"], paths));
+  return Object.fromEntries(present.flatMap((file, i) => (ids[i] ? [[file, ids[i]]] : [])));
 }
 
 const lines = (text: string | undefined) => (text ?? "").split("\n").filter(Boolean);

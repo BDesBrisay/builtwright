@@ -14,7 +14,7 @@ import { type FilesList, type LineRanges, PARTS_DIR, type TestUse } from "../cov
 import { toPosix, writeIfChanged } from "../discover.js";
 import type { FlowMeta } from "../meta.js";
 import type { FlowReport } from "../report/types.js";
-import { git } from "./git.js";
+import { git, hashFiles } from "./git.js";
 import { matchesAny } from "./glob.js";
 
 /**
@@ -81,14 +81,8 @@ export function currentBlobs(root: string): Record<string, string> {
     if (match) blobs[match[2]!] = match[1]!;
   }
   const changed = lines(git(root, ["ls-files", "-m", "-o", "-d", "--exclude-standard", "--", "."]));
-  const present = changed.filter((file) => existsSync(join(root, file)));
   for (const file of changed) delete blobs[file];
-  if (present.length) {
-    const hashes = lines(git(root, ["hash-object", "--stdin-paths"], present.join("\n")));
-    present.forEach((file, i) => {
-      if (hashes[i]) blobs[file] = hashes[i]!;
-    });
-  }
+  Object.assign(blobs, hashFiles(root, changed));
   return blobs;
 }
 
@@ -345,8 +339,7 @@ export function recordRun(
     rmSync(parts, { recursive: true, force: true });
   }
   // Keep the content each test ran in git's object store, so the next run can diff against it.
-  const files = Object.keys(recorded).filter((file) => existsSync(join(root, file)));
-  if (files.length) git(root, ["hash-object", "-w", "--stdin-paths"], files.join("\n"));
+  hashFiles(root, Object.keys(recorded), true);
 
   const ran = (report?.flows ?? []).filter((flow) => flow.outcome !== "skipped");
   const failed = new Set(ran.filter((flow) => flow.outcome === "unexpected").map((flow) => flow.title));
