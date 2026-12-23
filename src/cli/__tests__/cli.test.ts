@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fixedPort } from "../../app.js";
 import { DEFAULT_EXCLUDE } from "../../config.js";
 import { blobId } from "../../coverage.js";
 import type { FlowMeta } from "../../meta.js";
@@ -12,6 +13,7 @@ import { git, hashFiles } from "../git.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { entryFor, splitTitle } from "../handoff.js";
 import { configuredApp, upsertBlock, withHook } from "../init.js";
+import { olderThan } from "../project.js";
 import { changedChecks, checksIn } from "../prove.js";
 
 describe("scopeOf", () => {
@@ -334,6 +336,23 @@ describe("hashFiles", () => {
     const files = { "café.ts": blobId("1\n"), "main.ts": blobId("2\n") };
     expect(hashFiles(root, ["a-link", "café.ts", "gone.ts", "main.ts"])).toEqual(files);
     expect(currentBlobs(root)).toEqual(files);
+  });
+});
+
+describe("olderThan", () => {
+  it("compares versions by number, prereleases included", () => {
+    for (const version of ["1.45.0", "1.51.1", "0.99.0"]) expect(olderThan(version, "1.52")).toBe(true);
+    for (const version of ["1.52.0", "1.66.1", "1.100.0", "2.0.0", "1.52.0-alpha-1"])
+      expect(olderThan(version, "1.52")).toBe(false);
+  });
+});
+
+describe("fixedPort", () => {
+  it("finds a port set in the command or in PORT, but not {port}", () => {
+    expect(fixedPort({ command: "npm run dev -- --port 5174", env: { PORT: "5174" } })).toBe("--port 5174");
+    expect(fixedPort({ command: "node server.js", env: { PORT: "3001" } })).toBe("PORT: 3001");
+    expect(fixedPort({ command: "vite --port {port}", env: {} })).toBeUndefined();
+    expect(fixedPort({ command: "npm run dev", env: { PORT: "{port}" } })).toBeUndefined();
   });
 });
 

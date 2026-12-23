@@ -26,5 +26,16 @@ export default defineFlow<{ project: Project }>({
       },
       { shot: false },
     );
+    await check(
+      "with `{port}` in the URL and a fixed port in the command, it says to use `{port}` there too",
+      async () => {
+        project.edit("builtwright.config.ts", `"http://localhost:${port}"`, '"http://localhost:{port}"');
+        const { status, out } = await project.builtwright("run", "todos", "--subject", "work");
+        expect(out).toContain(`\`PORT=${port + 1}\` keeps the app on one port`);
+        expect(out).toContain("Use {port} there too: `PORT={port}`");
+        expect(status).not.toBe(0);
+      },
+      { shot: false },
+    );
   },
 });

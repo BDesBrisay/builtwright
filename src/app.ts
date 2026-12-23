@@ -167,6 +167,12 @@ export function sameSource(script: ServerScript, content: string) {
   return /\.[cm]?js$/.test(fileURLToPath(script.url)) && script.length === content.length;
 }
 
+/** Where the config sets a port of its own, as `init` does when it moves an app, next to `{port}`. */
+export function fixedPort({ command, env }: Pick<AppCopy, "command" | "env">): string | undefined {
+  const inCommand = /(?:--port[ =]|\bPORT=)\d{2,5}(?=\s|$)/.exec(command)?.[0];
+  return inCommand ?? (/^\d+$/.test(env.PORT ?? "") ? `PORT: ${env.PORT}` : undefined);
+}
+
 /**
  * Starts a copy of the app for one worker, and waits until it answers. With `record`, the copy's
  * Node processes keep coverage, and `takeCoverage` returns what they ran since it was last called.
@@ -232,7 +238,11 @@ export async function startCopy(
       const why = exited ? "exited before it answered" : `didn't answer within ${app.timeout / 1000}s`;
       await stop();
       const tail = readFileSync(logFile, "utf8").trim().split("\n").slice(-15).join("\n");
-      throw new Error(`\`${command}\` ${why} at ${url}${tail ? `:\n\n${tail}` : "."}`);
+      const fixed = fixedPort(app);
+      const hint = fixed
+        ? `\n\n\`${fixed}\` keeps the app on one port, so it isn't on the free one it was given. Use {port} there too: \`${fixed.replace(/\d+$/, PORT_MARK)}\`.`
+        : "";
+      throw new Error(`\`${command}\` ${why} at ${url}${tail ? `:\n\n${tail}` : "."}${hint}`);
     }
     await sleep(100);
   }

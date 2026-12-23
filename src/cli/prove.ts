@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { isUp, PORT_MARK, serverAt } from "../app.js";
@@ -54,13 +63,15 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
     rmSync(oldFlows, { recursive: true, force: true });
     cpSync(settings.flowsDir, oldFlows, { recursive: true });
     cpSync(project.configFile, config);
+    const copy = needsOwnModules(root);
     for (const [from, to] of [
       [gitRoot, old],
       [root, oldRoot],
     ] as const) {
       const modules = join(from, "node_modules");
       if (existsSync(modules) && !existsSync(join(to, "node_modules"))) {
-        symlinkSync(modules, join(to, "node_modules"), "junction");
+        if (copy) copyModules(modules, join(to, "node_modules"));
+        else symlinkSync(modules, join(to, "node_modules"), "junction");
       }
     }
     if (settings.proveBuild) {
@@ -141,6 +152,20 @@ export async function prove(project: Project, { base }: { base?: string }): Prom
     rmSync(join(old, ".."), { recursive: true, force: true });
   }
 }
+
+/** Next.js (Turbopack) refuses packages linked from outside the folder it runs in. */
+function needsOwnModules(root: string): boolean {
+  try {
+    const { dependencies, devDependencies } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    return "next" in { ...dependencies, ...devDependencies };
+  } catch {
+    return false;
+  }
+}
+
+/** Shares the files' blocks where the disk can (macOS, Btrfs, XFS), so it's quick and takes no space. */
+const copyModules = (from: string, to: string) =>
+  cpSync(from, to, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
 
 const BUILD_HINT =
   'If the old version needs building before it runs, set `prove: { build: "npm run build" }` in the config.';

@@ -47,7 +47,7 @@ export function findProject(cwd: string, explicit?: string): Project {
     configFile,
     work: join(root, WORK_DIR),
     playwright: (args, env = {}, quiet = false) => {
-      if (!checked) onePlaywright(cli);
+      if (!checked) onePlaywright(root, cli);
       checked = true;
       return spawnSync(process.execPath, [cli, "test", "-c", configFile, ...args], {
         cwd: root,
@@ -59,12 +59,31 @@ export function findProject(cwd: string, explicit?: string): Project {
   };
 }
 
+/** The builtwright the project's config imports. */
+function installedAt(root: string): string | undefined {
+  try {
+    return realpathSync(createRequire(join(root, "package.json")).resolve("builtwright/package.json"));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The first version whose reporter API has what the report reads (`TestResult.annotations`). */
+export const MIN_PLAYWRIGHT = "1.52";
+
+/** Whether a version comes before a `major.minor`. */
+export function olderThan(version: string, minimum: string): boolean {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  const [minMajor = 0, minMinor = 0] = minimum.split(".").map(Number);
+  return major < minMajor || (major === minMajor && minor < minMinor);
+}
+
 /**
  * The flows run in the project's Playwright, and builtwright's own code imports Playwright too.
  * When the two resolve to different copies (builtwright linked or installed from a folder),
  * Playwright refuses to run with an error that doesn't say why, so say it here.
  */
-function onePlaywright(cli: string) {
+function onePlaywright(root: string, cli: string) {
   const find = (from: string) => {
     try {
       const pkg = realpathSync(createRequire(from).resolve("playwright/package.json"));
@@ -74,7 +93,13 @@ function onePlaywright(cli: string) {
     }
   };
   const project = find(cli);
-  const own = find(import.meta.url);
+  // The config imports the project's builtwright, which in an old checkout `prove` made is not this one.
+  const own = find(installedAt(root) ?? import.meta.url);
+  if (project && olderThan(project.version, MIN_PLAYWRIGHT)) {
+    throw new UserError(
+      `builtwright needs Playwright ${MIN_PLAYWRIGHT} or later, and this project has ${project.version}. Update it: npm install -D @playwright/test@latest && npx playwright install chromium`,
+    );
+  }
   if (!project || !own || project.dir === own.dir) return;
   const where = (dir: string) => (shown(dir).startsWith("..") ? dir : shown(dir));
   throw new UserError(
