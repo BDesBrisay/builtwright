@@ -163,7 +163,7 @@ export async function init(root: string, options: InitOptions): Promise<void> {
       template("builtwright.config.ts", {
         command,
         url,
-        env: app ? `, env: { PORT: "${port}" }` : "",
+        env: app && !found.servesFiles ? `, env: { PORT: "${port}" }` : "",
         include: JSON.stringify(found.include).replace(/","/g, '", "'),
       }),
     );
@@ -293,11 +293,17 @@ export async function init(root: string, options: InitOptions): Promise<void> {
   }
   if (app && taken) {
     console.log(
-      `\n${found.url} is taken by an app started in ${taken.cwd} (pid ${taken.pid}), so this app gets ${url}: the config starts it with PORT=${port}${command === found.command ? "" : " and --port"}. If your app sets its port another way, change it in builtwright.config.ts.`,
+      `\n${found.url} is taken by an app started in ${taken.cwd} (pid ${taken.pid}), so this app gets ${url}: the config starts it ${found.servesFiles ? "there." : `with PORT=${port}${command === found.command ? "" : " and --port"}. If your app sets its port another way, change it in builtwright.config.ts.`}`,
     );
   } else if (fresh && (await isUp(found.url))) {
     console.log(
       `\n! Something is already running at ${found.url}. If it isn't this app, give the app its own port in builtwright.config.ts, or the flows will test the wrong app.`,
+    );
+  }
+
+  if (newConfig && found.missingScript) {
+    console.log(
+      `\n! package.json has no dev, start or serve script, so \`${command}\` won't start the app. Add the script, or set \`app.command\` and \`app.url\` in builtwright.config.ts.`,
     );
   }
 

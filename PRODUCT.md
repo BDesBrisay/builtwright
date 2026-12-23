@@ -65,6 +65,7 @@ cli  Use BuiltWright in a project
 ├─ init-behavior  Commit straight after setting up
 ├─ init-ci  Choose where BuiltWright runs
 ├─ init-flat  Set up a small app with its code at the top
+├─ init-own-port  Set up an app that sets its own port, or has no dev script
 ├─ init-port  Set up next to another project's app
 ├─ init-start  Set up an app that runs its production build
 ├─ linked-folder  Work in a checkout with a link to a folder
@@ -77,6 +78,7 @@ cli  Use BuiltWright in a project
 ├─ reused-app  Reuse an app that's already running
 ├─ settle  Check where things come to rest
 ├─ stats  See how BuiltWright is doing
+├─ subfolder  Run the affected tests of an app in a subfolder
 ├─ two-playwrights  Run with builtwright installed from a folder
 ├─ weak-checks  Find checks that don't prove what they claim
 └─ wrong-port  Start an app that listens somewhere else
@@ -216,6 +218,17 @@ _Starts from `cli`._
 - check asks for a flow when app.js changes
 - init keeps node_modules out of git in a project that doesn't ignore it yet
 
+### `cli/init-own-port`: Set up an app that sets its own port, or has no dev script
+
+`init` reads the port from the framework's config or the app's own server file, so the first `run` finds the app instead of waiting 2 minutes at the framework's usual port. A folder of plain HTML gets a file server, and an app nothing can start gets told so.
+
+_Starts from `cli`. Slow._
+
+- init uses the port vite.config.ts sets for the dev server
+- init uses the port a Node server falls back to, and the first run passes there
+- a folder of plain HTML gets a file server, and the first run passes
+- with nothing to start the app, init says to add a script
+
 ### `cli/init-port`: Set up next to another project's app
 
 When another project's app already answers on the usual port, `init` gives this app the next free port, so its flows don't pass against the wrong app.
@@ -328,6 +341,15 @@ _Starts from `cli`._
 - an error that leads into more keeps the reason
 - two checkouts with the same name show apart, by their folders
 - after `stats off` nothing more is recorded
+
+### `cli/subfolder`: Run the affected tests of an app in a subfolder
+
+In a repo whose app sits in a subfolder, such as a monorepo, `run` sees every edit to it, even next to a link to a folder and in files with accented names. An edit that breaks the app fails instead of reading as nothing to run.
+
+_Starts from `cli`. Slow._
+
+- an edit that breaks the page, on top of an earlier edit, runs its test and fails
+- with the page fixed, the failed test runs again and passes, and then nothing is left to run
 
 ### `cli/two-playwrights`: Run with builtwright installed from a folder
 

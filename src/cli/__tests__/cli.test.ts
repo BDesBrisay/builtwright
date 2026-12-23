@@ -1,11 +1,14 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXCLUDE } from "../../config.js";
+import { blobId } from "../../coverage.js";
 import type { FlowMeta } from "../../meta.js";
+import { currentBlobs } from "../affected.js";
 import { copies, runCommandFor, scopeOf } from "../check.js";
 import { detect } from "../detect.js";
+import { git, hashFiles } from "../git.js";
 import { globToRegExp, matchesAny } from "../glob.js";
 import { entryFor, splitTitle } from "../handoff.js";
 import { configuredApp, upsertBlock, withHook } from "../init.js";
@@ -261,6 +264,76 @@ describe("detect", () => {
       app({ devDependencies: { "@sveltejs/kit": "2" }, scripts: { dev: "vite dev", start: "node build" } }),
     );
     expect(dev).toMatchObject({ command: "npm run dev", url: "http://localhost:5173" });
+  });
+
+  const appWith = (pkg: object, contents: Record<string, string>) => {
+    const dir = app(pkg, Object.keys(contents));
+    for (const [file, content] of Object.entries(contents)) writeFileSync(join(dir, file), content);
+    return dir;
+  };
+
+  it("reads the port the framework's config sets, not one in a block inside it", () => {
+    const vite = { devDependencies: { vite: "7" }, scripts: { dev: "vite" } };
+    const config = `export default defineConfig({
+  // server: { port: 1111 },
+  server: { hmr: { port: 24678 }, proxy: { "/api": "http://localhost:8080" }, port: Number(process.env.PORT) || 5180, open: true },
+  preview: { port: 4999 },
+});`;
+    const set = detect(appWith(vite, { "vite.config.ts": config }));
+    expect(set.url).toBe("http://localhost:5180");
+    expect(set.onPort?.(5181)?.command).toBe("npm run dev -- --port 5181");
+    const hmr = detect(
+      appWith(vite, { "vite.config.ts": "export default { server: { hmr: { port: 24678 } } };" }),
+    );
+    expect(hmr.url).toBe("http://localhost:5173");
+    const preview = { ...vite, scripts: { start: "vite preview" } };
+    expect(detect(appWith(preview, { "vite.config.ts": config })).url).toBe("http://localhost:4999");
+    const nuxt = { dependencies: { nuxt: "4" }, scripts: { dev: "nuxt dev" } };
+    const nuxtConfig = "export default defineNuxtConfig({ devServer: { port: 3300 } });";
+    expect(detect(appWith(nuxt, { "nuxt.config.ts": nuxtConfig })).url).toBe("http://localhost:3300");
+    const flag = { ...vite, scripts: { dev: "vite --port 4000" } };
+    expect(detect(appWith(flag, { "vite.config.ts": config })).url).toBe("http://localhost:4000");
+  });
+
+  it("reads the port a Node server listens on from its file", () => {
+    const node = (dev: string, source: string, extra: object = {}) =>
+      detect(appWith({ ...extra, scripts: { dev } }, { "server.js": source }));
+    const fallback = node("node --watch server.js", "const port = Number(process.env.PORT) || 4100;");
+    expect(fallback.url).toBe("http://localhost:4100");
+    expect(fallback.onPort?.(4101)).toEqual({ command: "npm run dev", url: "http://localhost:4101" });
+    // A number passed to listen ignores PORT, so the app can't be moved.
+    const fixed = node("nodemon server.js", "app.listen(4200, () => {});");
+    expect(fixed.url).toBe("http://localhost:4200");
+    expect(fixed.onPort).toBeUndefined();
+    // The page comes from Vite here, not from the API beside it.
+    const both = node('concurrently "vite" "node server.js"', "app.listen(4200);", {
+      devDependencies: { vite: "7" },
+    });
+    expect(both.url).toBe("http://localhost:5173");
+  });
+
+  it("serves plain HTML that has no script to start it, and says when nothing can start the app", () => {
+    const page = detect(appWith({}, { "index.html": "", "js/app.js": "" }));
+    expect(page.command).toMatch(/^python3? -m http\.server 3000 --bind 127\.0\.0\.1 2>\/dev\/null$/);
+    expect(page).toMatchObject({ url: "http://127.0.0.1:3000", missingScript: false });
+    expect(page.include).toEqual(["js/**", "index.html"]);
+    expect(page.onPort?.(3001)?.command).toContain("http.server 3001");
+    expect(detect(app({ devDependencies: { vite: "7" } }, ["index.html"])).missingScript).toBe(true);
+  });
+});
+
+describe("hashFiles", () => {
+  it("hashes files of an app in a subfolder, past links to folders, whatever their names", () => {
+    const repo = mkdtempSync(join(tmpdir(), "builtwright-hash-"));
+    const root = join(repo, "apps/web");
+    mkdirSync(join(root, "shared"), { recursive: true });
+    git(repo, ["init", "-q"]);
+    writeFileSync(join(root, "café.ts"), "1\n");
+    writeFileSync(join(root, "main.ts"), "2\n");
+    symlinkSync(join(root, "shared"), join(root, "a-link"));
+    const files = { "café.ts": blobId("1\n"), "main.ts": blobId("2\n") };
+    expect(hashFiles(root, ["a-link", "café.ts", "gone.ts", "main.ts"])).toEqual(files);
+    expect(currentBlobs(root)).toEqual(files);
   });
 });
 
