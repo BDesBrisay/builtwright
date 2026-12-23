@@ -229,6 +229,8 @@ export async function run(project: Project, options: RunOptions): Promise<number
   if (options.headed) args.push("--headed");
   if (options.ui) args.push("--ui");
   const env: Record<string, string> = {};
+  const listing = options.rest.includes("--list");
+  if (listing) return project.playwright([...args, ...options.rest], env).status ?? 1;
   if (before && blobs) {
     env[RECORD_ENV] = prepareRecording(project.work, project.root, blobs);
     env[CODE_ENV] = codeVersion(before, blobs);

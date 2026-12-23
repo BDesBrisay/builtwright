@@ -99,6 +99,9 @@ export default class BuiltWrightReporter implements Reporter {
   /** Flows whose own test is in this run, so a descendant failing in one needn't repeat its error. */
   private readonly flowsInRun = new Set<string>();
 
+  /** `--list` runs nothing, so it says what would run and leaves the last run's evidence alone. */
+  private readonly listing = process.argv.includes("--list");
+
   constructor(options: { outputDir: string }) {
     this.outputDir = options.outputDir;
   }
@@ -108,6 +111,12 @@ export default class BuiltWrightReporter implements Reporter {
   }
 
   onBegin(config: FullConfig, suite: Suite): void {
+    if (this.listing) {
+      const titles = suite.allTests().map((test) => test.title);
+      for (const title of titles) console.log(`  ${title}`);
+      console.log(`\n${titles.length} test${titles.length === 1 ? "" : "s"}`);
+      return;
+    }
     this.startedAt = new Date();
     const server = config.webServer;
     if (server?.command)
@@ -250,6 +259,7 @@ export default class BuiltWrightReporter implements Reporter {
   }
 
   onEnd(result: FullResult): void {
+    if (this.listing) return;
     const report: FlowReport = {
       startedAt: this.startedAt.toISOString(),
       baseURL: this.baseURL,
