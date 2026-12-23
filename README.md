@@ -38,7 +38,7 @@ To opt into GitHub Actions, run `npx builtwright init --ci`. This adds a workflo
 
 ## For agents
 
-`init` puts these instructions in `AGENTS.md`, and `CLAUDE.md` imports them. In short, for every task that changes the app:
+`init` puts these instructions in `AGENTS.md`. For Claude Code, `CLAUDE.md` imports them: `init` sets that up when the project already has a `CLAUDE.md` or `.claude/`, and `npx builtwright init --hooks cursor,claude` adds it to any project. In short, for every task that changes the app:
 
 1. `npx builtwright status`: read where the project stands, the roadmap, recent work and what the product is.
 2. Change the app, and add or update the flow in `flows/` that proves the change.
@@ -231,7 +231,7 @@ Once `worklog/` exists, `check` fails when app code changes without an entry. A 
 
 ## Checks that prove something
 
-- **`npx builtwright prove`** runs the flows you changed against the app from before your change. They should fail there; one that passes doesn't prove the change. `app.command` has to work in a fresh checkout, with your `node_modules` linked in; if the app needs building first, set `prove: { build: "npm run build" }`.
+- **`npx builtwright prove`** runs the flows you changed against the app from before your change. They should fail there; one that passes doesn't prove the change. `app.command` has to work in a fresh checkout, with your `node_modules` linked in (copied for Next.js, which needs its own); if the app needs building first, set `prove: { build: "npm run build" }`.
 - **Pictures, for what no text shows.** A canvas, a chart or a color has no text to assert, so check it with `expect(locator).toHaveScreenshot()`. Baselines are saved in `flows/__screenshots__/`, one per platform: commit them, so CI compares against them and `prove` can show the old app looks different. Update them with `npx builtwright run <flow> -- --update-snapshots`.
 - **`check`** warns about sibling flows that do the same thing under different names.
 - **`run`** warns about a check that passes without asserting anything.
@@ -299,7 +299,7 @@ A refactor or a dependency bump changes no behavior. Add a `No-Flow: <reason>` l
 
 - **Any agent that reads `AGENTS.md`** (Cursor, Codex, Copilot, Windsurf, Amp, Jules and more) gets the rules from the block `init` adds.
 - **Cursor**: a `stop` hook runs `check`, and sends the agent a follow-up when the change has no flow or hasn't passed a run since its last edit. It gives up after three nudges.
-- **Claude Code**: `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook prints `status`, and a `Stop` hook does the same as Cursor's, once per stop.
+- **Claude Code** (with `CLAUDE.md` or `.claude/` in the project, or `init --hooks cursor,claude`): `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook prints `status`, and a `Stop` hook does the same as Cursor's, once per stop.
 - A hook that crashes never blocks the agent.
 
 ## FAQ
@@ -314,7 +314,7 @@ A refactor or a dependency bump changes no behavior. Add a `No-Flow: <reason>` l
 
 ## Requirements
 
-Node 20.19 or later, and `@playwright/test` 1.45 or later.
+Node 20.19 or later, and `@playwright/test` 1.52 or later.
 
 ## License
 

@@ -2,6 +2,13 @@
 
 ## 0.3.0
 
+**Upgrading from 0.2.0:**
+
+1. `npm install -D builtwright@latest`. It needs `@playwright/test` 1.52 or later. If npm reports a conflict, run `npm install -D builtwright@latest @playwright/test@latest && npx playwright install chromium`.
+2. `npx builtwright init` updates the agent instructions in `AGENTS.md`. Your config, flows and `PRODUCT.md` stay as they are.
+3. If your flows use `toHaveScreenshot()`, re-create the baselines with `npx builtwright run <flow> -- --update-snapshots` and commit `flows/__screenshots__/`.
+4. 0.2.0's `init` added a GitHub Actions workflow, which keeps running. To run only locally, disable it on GitHub or delete `.github/workflows/builtwright.yml`.
+
 - **Local verification by default.** `init` tells agents to run the full suite locally before merging a PR. Use `init --ci` to add GitHub Actions. Existing workflows stay in place.
 
 - **A `check` waits for the page's animations to end.** A check that measured something sliding in (`boundingBox()` right after a click) read wherever it happened to be, so it passed or failed by timing, and `prove` could say a check passed without the change when it didn't. Each `check` now waits up to 2s for running animations and transitions that end (not spinners) before it runs.
@@ -30,6 +37,12 @@
 - **`init` finds the port an app sets for itself**: `server.port` in `vite.config`, `devServer.port` in `nuxt.config` or `vue.config`, `server.port` in `astro.config`, and the port a Node server file listens on (`process.env.PORT || 4000`). Before, it wrote the framework's usual port, and the first run waited 2 minutes for an app that was somewhere else.
 - **`init` sets up plain HTML.** A folder with an `index.html` and no dev script gets a file server (`python3 -m http.server`) instead of an `npm run dev` that doesn't exist, and `js/`, `css/` and `assets/` count as app code. When nothing can start the app, `init` says so.
 - **`run --base-url` runs every flow.** Local changes don't say what changed on a deployed app, so a staging run no longer stops at "Nothing to run" or picks only locally affected tests.
+- **`prove` works in Next.js apps.** Next won't load packages linked from outside its folder, so the old version of the app never answered and `prove` gave up after 2 minutes. It now gets its own copy of `node_modules`.
+- **Needs Playwright 1.52 or later.** 0.2.0 said 1.45, but on anything before 1.52 the report crashed and `run` ended with "0 passed" and a passing exit code. `run` now says which version it needs.
+- **`init`'s starter flow passes on a page with no `<title>`**, such as a new SvelteKit app. It checks that the page shows something, so a blank page still fails.
+- When `app.url` has `{port}` but `app.command` or `app.env` still sets a fixed port, `run` says where to use `{port}` too, instead of only that the app didn't answer.
+- `run -- --list` and `npx playwright test -c builtwright.config.ts --list` name the tests, and keep the last run's evidence. They used to replace it with "0 passed".
+- `init` says how to add Claude Code's `CLAUDE.md` and hooks when the project has none.
 - After a `run --base-url`, the next plain `run` starts the app again. It used to keep the deployed URL and say "Nothing answers at … and the config doesn't start the app" until `.builtwright/settings.json` was deleted.
 - When `app.command` never answers at a fixed `app.url` (often a dev server on its own default port, like Vite's 5173), `run` now says so and how to put them on the same port, instead of only "Timed out waiting 120000ms from config.webServer".
 - **`init` counts code at the top of the folder.** A small app with `server.js` and `app.js` next to its `package.json` used to get `coverage.include` of only `index.html`, so `check` let changes to them through without a flow. `init` now lists the source files at the top too, leaving out tool configs like `vite.config.js`.

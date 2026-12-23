@@ -68,11 +68,14 @@ cli  Use BuiltWright in a project
 ├─ init-own-port  Set up an app that sets its own port, or has no dev script
 ├─ init-port  Set up next to another project's app
 ├─ init-start  Set up an app that runs its production build
+├─ init-untitled  Run the starter flow on a page with no title
 ├─ linked-folder  Work in a checkout with a link to a folder
+├─ list  List the tests without running them
 ├─ own-servers  Run flows in parallel, each against its own server
 ├─ prove  Prove that a flow tests the change
 ├─ prove-build  Prove a change to an app that needs building
 ├─ prove-looks  Prove a change to how something looks
+├─ prove-next  Prove a change to a Next.js app
 ├─ quick  Run the quick flows
 ├─ report  Report the last run's evidence
 ├─ reused-app  Reuse an app that's already running
@@ -247,6 +250,15 @@ _Starts from `cli`. Slow._
 - init starts node build where it listens: on 3000, or on PORT when 3000 is taken
 - the starter flow passes against the production server
 
+### `cli/init-untitled`: Run the starter flow on a page with no title
+
+The starter flow `init` writes passes on any app whose home page shows something, with or without a `<title>`, and fails on a blank page.
+
+_Starts from `cli`. Slow._
+
+- the starter flow passes on a page that has a heading and no title
+- it fails when the page is blank
+
 ### `cli/linked-folder`: Work in a checkout with a link to a folder
 
 An untracked link to a folder, like a shared data or cache folder, doesn't break `check` or `run`.
@@ -254,6 +266,15 @@ An untracked link to a folder, like a shared data or cache folder, doesn't break
 _Starts from `cli`._
 
 - `check` reads past the link
+
+### `cli/list`: List the tests without running them
+
+Playwright's `--list` names the tests that would run, and leaves the last run's evidence as it was.
+
+_Starts from `cli`._
+
+- it names each test, through builtwright or Playwright itself
+- the last run's evidence is still there
 
 ### `cli/own-servers`: Run flows in parallel, each against its own server
 
@@ -293,6 +314,15 @@ _Starts from `cli`._
 - the baselines are saved next to the flows, where git keeps them
 - a picture of the change doesn't match the old app
 - a picture of something unchanged matches it, so it isn't counted as proof
+
+### `cli/prove-next`: Prove a change to a Next.js app
+
+Next.js won't load packages linked from outside its folder, so `prove` gives the old version its own copy of `node_modules` there.
+
+_Starts from `cli`._
+
+- the old version starts, and the flow fails there
+- the project keeps its packages, and no old copy is left
 
 ### `cli/quick`: Run the quick flows
 
@@ -373,6 +403,7 @@ When `app.command` starts the app on another port than `app.url` (a dev server's
 _Starts from `cli`._
 
 - `run` says nothing answered at the app's URL and how to make the app listen there
+- with `{port}` in the URL and a fixed port in the command, it says to use `{port}` there too
 
 ### `site`: Open the website
 
