@@ -32,7 +32,7 @@ export default defineFlow<{ project: Project }>({
         expect(status, out).toBe(0);
         const product = project.read("page/PRODUCT.md");
         expect(product).toContain("### `home`: Open the app");
-        expect(product).toContain("- the page has a title");
+        expect(product).toContain("- the page shows something");
         expect(product).not.toContain("No flows yet.");
       },
       { shot: false },

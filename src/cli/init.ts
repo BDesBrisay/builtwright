@@ -347,6 +347,10 @@ export async function init(root: string, options: InitOptions): Promise<void> {
 Done. Next:
   1. npx builtwright run    run the starter flow in a real browser
   2. Ask your coding agent: "Set up builtwright: fill in PRODUCT.md and ROADMAP.md, and write flows for this app's main journeys."
-  3. Commit. From then on, every change your agents make comes with a passing flow.
+  3. Commit. From then on, every change your agents make comes with a passing flow.${
+    usesClaude || options.hooks
+      ? ""
+      : "\n\nUsing Claude Code? `npx builtwright init --hooks cursor,claude` adds its CLAUDE.md and hooks."
+  }
 `);
 }

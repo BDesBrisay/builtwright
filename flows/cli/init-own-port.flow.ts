@@ -13,7 +13,7 @@ export default defineConfig({
   "api/package.json": `${JSON.stringify({ name: "api", private: true, type: "module", scripts: { dev: "node --watch server.js" } })}\n`,
   "api/server.js": `import { createServer } from "node:http";
 const port = process.env.PORT || 42618;
-createServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end("<title>Notes</title>")).listen(port);
+createServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end("<title>Notes</title><h1>Notes</h1>")).listen(port);
 `,
   "site/package.json": '{ "name": "site", "private": true, "type": "module" }\n',
   "site/index.html": '<!doctype html><title>Site</title><h1></h1><script src="js/site.js"></script>\n',
