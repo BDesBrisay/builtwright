@@ -1,0 +1,29 @@
+name: Bug report
+description: Something doesn't work the way the docs or a message says it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the command and its output. Check screenshots, traces and logs for private data first.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest flow or steps that reproduce it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BuiltWright version
+      description: The output of `npm ls builtwright`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Node version, operating system and web framework
+      placeholder: Node 22, macOS 15, Next.js 15
